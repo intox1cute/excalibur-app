@@ -51,6 +51,8 @@ public sealed class MainWindow : Window
         state = new AppState(project);
         engine = new EngineKit(project);
         Title = "Excalibur";
+        using (var icon = Avalonia.Platform.AssetLoader.Open(new Uri("avares://Excalibur/Assets/Excalibur.ico")))
+            Icon = new WindowIcon(icon);
         Width = 1120;
         Height = 700;
         MinWidth = 960;

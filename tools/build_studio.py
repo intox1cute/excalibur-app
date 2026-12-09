@@ -54,8 +54,6 @@ def main(argv: list[str] | None = None) -> int:
             print(f"no icon at {args.icon}")
             return 1
         icon = args.icon.resolve()
-    elif any(rid.startswith("win") for rid in rids):
-        print("no Excalibur icon supplied (--icon PATH): the system default icon is used")
     for rid in rids:
         repos = {"app": args.app_repo, "excalibur": args.excalibur_repo, "official": args.official_repo}
         named = [args.repo] if args.repo else [name for name in repos.values() if name]

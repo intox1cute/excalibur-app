@@ -9,9 +9,11 @@
     <RootNamespace>ExcaliburStudio</RootNamespace>
     <InvariantGlobalization>true</InvariantGlobalization>
     <AvaloniaVersion>12.0.2</AvaloniaVersion>
+    <ApplicationIcon Condition="'$(ApplicationIcon)' == ''">Assets/Excalibur.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
+    <AvaloniaResource Include="Assets/Excalibur.ico" />
     <PackageReference Include="Avalonia" Version="$(AvaloniaVersion)" />
     <PackageReference Include="Avalonia.Desktop" Version="$(AvaloniaVersion)" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="$(AvaloniaVersion)" />
