@@ -39,7 +39,8 @@ public sealed class ServerPage : UserControl
         var top = new StackPanel
         {
             Spacing = 16, MaxWidth = 1100, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 12),
-            Children = { new TextBlock { Text = "Server", FontSize = 30, FontWeight = FontWeight.Bold, Foreground = Look.Brush(Look.Text) }, card, sectionBar },
+            Children = { new TextBlock { Text = "Server", FontSize = 30, FontWeight = FontWeight.Bold, Foreground = Look.Brush(Look.Text) }, card,
+                new Expander { Header = "Game updates (developer)", Content = new GameUpdatePanel(engine, game) }, sectionBar },
         };
         DockPanel.SetDock(top, Dock.Top);
         Content = new DockPanel { Children = { top, body } };

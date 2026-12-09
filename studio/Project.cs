@@ -21,6 +21,7 @@ public sealed class Settings
     public string? Mode { get; set; }
     public bool OfficialAccepted { get; set; }
     public string? InstallPlace { get; set; }
+    public string? DeveloperEngineFolder { get; set; }
 
     static string FilePath => ExcaliburFolders.StudioFile("settings.json");
 

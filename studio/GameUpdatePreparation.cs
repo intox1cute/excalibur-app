@@ -1,0 +1,183 @@
+using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using ExcaliburStudio.Render;
+
+namespace ExcaliburStudio;
+
+public static class GameUpdatePreparation
+{
+    public static string Reports => Path.Combine(ExcaliburFolders.Build, "Updates");
+    static string Hash(string path)
+    {
+        using var input = File.OpenRead(path);
+        return Convert.ToHexStringLower(SHA256.HashData(input));
+    }
+
+    public static string? FindEngineRepository()
+    {
+        var saved = Settings.Load().DeveloperEngineFolder;
+        if (ValidRepository(saved)) return saved;
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
+        {
+            var sibling = Path.Combine(dir.FullName, "excalibur-engine");
+            if (ValidRepository(sibling)) return sibling;
+        }
+        return null;
+    }
+
+    public static bool ValidRepository(string? folder) =>
+        folder != null && File.Exists(Path.Combine(folder, "tools", "prepare_update.py"));
+
+    public static async Task<string> PrepareAsync(string baseline, string steam, string repository, string python, IProgress<string> progress)
+    {
+        if (!ValidRepository(repository)) throw new InvalidOperationException("Choose the excalibur-engine source repository first.");
+        if (!GameFinder.IsGame(baseline) || !GameFinder.IsGame(steam))
+            throw new InvalidOperationException("Both the installed Excalibur baseline and Steam game must be available.");
+        var report = Path.Combine(Reports, DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(report);
+        var snapshot = Path.Combine(report, "snapshot");
+        Directory.CreateDirectory(snapshot);
+        await Task.Run(() =>
+        {
+            progress.Report("Reading the installed baseline and Steam patch...");
+            File.Copy(Path.Combine(baseline, "BrawlhallaAir.swf"), Path.Combine(snapshot, "baseline.swf"));
+            File.Copy(Path.Combine(steam, "BrawlhallaAir.swf"), Path.Combine(snapshot, "steam.swf"));
+            foreach (var archive in new[] { "Game", "Init" })
+                File.Copy(Path.Combine(steam, archive + ".swz"), Path.Combine(snapshot, archive + ".swz"));
+            foreach (var name in new[] { "Game.swz", "Init.swz" })
+                if (Hash(Path.Combine(snapshot, name)) != Hash(Path.Combine(steam, name)))
+                    throw new IOException("Steam changed its game files during analysis. Wait for its download to finish and retry.");
+            if (Hash(Path.Combine(snapshot, "steam.swf")) != Hash(Path.Combine(steam, "BrawlhallaAir.swf")))
+                throw new IOException("Steam changed BrawlhallaAir.swf during analysis. Wait for its download to finish and retry.");
+            ExtractTables(snapshot, report, progress);
+        });
+        await RunToolAsync(repository, python, "prepare_update.py",
+            ["--old", Path.Combine(snapshot, "baseline.swf"), "--new", Path.Combine(snapshot, "steam.swf"), "--out", report], progress);
+        if (!File.Exists(Path.Combine(report, "protocol.json"))) throw new IOException("The analyzer did not produce a protocol report.");
+        await File.AppendAllTextAsync(Path.Combine(report, "README.md"),
+            "\n## Imported tables\n\nGame/ and Init/ are in tables/. The first archive entry for each table is the active copy, matching the launcher's existing table reader. Additional same-name entries are preserved as .variant2, .variant3, etc. Review season variants before applying. tables.json lists every file and checksum.\n");
+        progress.Report("Ready for review. Open the report before applying the game tables.");
+        return report;
+    }
+
+    public static Task PublishAsync(string report, string repository, string python, IProgress<string> progress) =>
+        RunToolAsync(repository, python, "publish_update.py", ["--report", report], progress);
+
+    static async Task RunToolAsync(string repository, string python, string tool, string[] args, IProgress<string> progress)
+    {
+        var info = new ProcessStartInfo(python)
+        {
+            WorkingDirectory = repository, UseShellExecute = false, CreateNoWindow = true,
+            RedirectStandardOutput = true, RedirectStandardError = true,
+        };
+        foreach (var arg in new[] { "-u", Path.Combine(repository, "tools", tool) }.Concat(args))
+            info.ArgumentList.Add(arg);
+        info.Environment["PYTHONUTF8"] = "1";
+        using var process = Process.Start(info) ?? throw new InvalidOperationException("Could not start game update analysis.");
+        async Task Read(TextReader reader)
+        {
+            while (await reader.ReadLineAsync() is { } line) progress.Report(line);
+        }
+        await Task.WhenAll(Read(process.StandardOutput), Read(process.StandardError), process.WaitForExitAsync());
+        if (process.ExitCode != 0) throw new InvalidOperationException(tool + " failed. The output above contains the cause.");
+    }
+
+    static void ExtractTables(string snapshot, string report, IProgress<string> progress)
+    {
+        var archives = new[] { "Game", "Init" }.ToDictionary(name => name, name => File.ReadAllBytes(Path.Combine(snapshot, name + ".swz")));
+        var key = Swz.FindKey(File.ReadAllBytes(Path.Combine(snapshot, "steam.swf")), archives.Values.ToList());
+        var files = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (archive, bytes) in archives)
+        {
+            var count = 0;
+            var variants = 0;
+            foreach (var entry in Swz.Read(bytes, key))
+            {
+                var text = Encoding.UTF8.GetString(entry).TrimStart('\uFEFF');
+                if (GameTables.Name(text) is not { } named) continue;
+                if (!Regex.IsMatch(named.Name, @"\A[A-Za-z0-9_.-]+\z") || named.Name is "." or "..")
+                    throw new InvalidDataException("Unsafe game table name in " + archive);
+                var extension = named.Xml ? ".xml" : ".csv";
+                var name = named.Name.EndsWith(extension, StringComparison.OrdinalIgnoreCase) ? named.Name : named.Name + extension;
+                var relative = archive + "/" + name;
+                var variant = 1;
+                while (files.ContainsKey(relative))
+                {
+                    variant++;
+                    relative = archive + "/" + Path.GetFileNameWithoutExtension(name) + ".variant" + variant + extension;
+                }
+                if (variant > 1) variants++;
+                name = relative.Split('/')[1];
+                var path = Path.Combine(report, "tables", archive, name);
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                files.Add(relative, "");
+                File.WriteAllText(path, text, new UTF8Encoding(false));
+                files[relative] = Hash(path);
+                count++;
+            }
+            if (count == 0) throw new InvalidDataException(archive + ".swz did not contain named tables.");
+            progress.Report($"Extracted {count} {archive} tables, including {variants} same-name variants.");
+        }
+        File.WriteAllText(Path.Combine(report, "tables.json"), JsonSerializer.Serialize(new
+        {
+            steam_swf_sha256 = Hash(Path.Combine(snapshot, "steam.swf")), files,
+        }, new JsonSerializerOptions { WriteIndented = true }));
+    }
+
+    public static async Task ApplyTablesAsync(string report, string python)
+    {
+        if (!HostedServer.Downloaded) throw new InvalidOperationException("Download the server in this launcher first.");
+        if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("BH_GAME_DATA")))
+            throw new InvalidOperationException("BH_GAME_DATA overrides the server settings. Update or remove that environment variable before applying tables here.");
+        var manifest = JsonNode.Parse(File.ReadAllText(Path.Combine(report, "tables.json")))!.AsObject();
+        var protocol = JsonNode.Parse(File.ReadAllText(Path.Combine(report, "protocol.json")))!;
+        if ((string?)manifest["steam_swf_sha256"] != (string?)protocol["steam_sha256"])
+            throw new InvalidDataException("The tables and protocol report belong to different game builds.");
+        var files = manifest["files"]!.AsObject();
+        if (files.Count == 0) throw new InvalidDataException("No tables were prepared.");
+        var target = Path.Combine(HostedServer.Folder, "data", "game-imports", Guid.NewGuid().ToString("N"));
+        await Task.Run(() =>
+        {
+            foreach (var (relative, expected) in files)
+            {
+                var parts = relative.Split('/');
+                if (parts.Length != 2 || parts[0] is not ("Game" or "Init")
+                    || !Regex.IsMatch(parts[1], @"\A[A-Za-z0-9_.-]+\z") || parts[1] is "." or "..")
+                    throw new InvalidDataException("Unsafe table path.");
+                var source = Path.Combine(report, "tables", parts[0], parts[1]);
+                if (Hash(source) != (string?)expected) throw new InvalidDataException("A prepared table changed after analysis: " + relative);
+                var destination = Path.Combine(target, parts[0], parts[1]);
+                Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+                File.Copy(source, destination);
+            }
+        });
+        var restart = HostedServer.Running;
+        if (restart)
+        {
+            var status = await ServerStatus.FetchAsync(HostedServer.Address);
+            if (status == null || status.Players != 0)
+                throw new InvalidOperationException("Stop the server or wait for all players to leave before applying game tables.");
+            await HostedServer.StopAsync();
+            if (HostedServer.Running) throw new InvalidOperationException("The server did not stop.");
+        }
+        var configFile = Path.Combine(HostedServer.Folder, "config.local.json");
+        try
+        {
+            var config = File.Exists(configFile)
+                ? JsonNode.Parse(File.ReadAllText(configFile))!.AsObject() : new JsonObject();
+            var previous = HostedServer.Setting("game_data");
+            config["game_data"] = target;
+            JsonFiles.Write(configFile, config);
+            JsonFiles.Write(Path.Combine(report, "applied.json"), new JsonObject
+            {
+                ["previous_game_data"] = previous, ["game_data"] = target,
+                ["applied_utc"] = DateTime.UtcNow.ToString("O"),
+            });
+        }
+        finally { if (restart) HostedServer.Start(python); }
+    }
+}

@@ -526,7 +526,7 @@ public sealed class MainWindow : Window
             }
             else
             {
-                Status("Brawlhalla versions don't match", $"Steam updated Brawlhalla. This copy uses {EngineKit.InstalledVersion(game) ?? "an older version"}. Waiting for a compatible Excalibur release.",
+                Status("Brawlhalla version doesn't match", $"Steam updated Brawlhalla. This copy uses {EngineKit.InstalledVersion(game) ?? "an older version"}. Waiting for a compatible Excalibur release.",
                     "Play", Look.Play, () => { });
                 main.IsEnabled = false;
             }
