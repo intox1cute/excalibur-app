@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>Excalibur</AssemblyName>
+    <RootNamespace>ExcaliburStudio</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <AvaloniaVersion>12.0.2</AvaloniaVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="Avalonia.Desktop" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="SharpCompress" Version="0.50.9" />
+    <PackageReference Include="SwfLib" Version="1.0.5" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="ReleaseRepo" Value="$(ReleaseRepo)" Condition="'$(ReleaseRepo)' != ''" />
+    <AssemblyMetadata Include="AppRepo" Value="$(AppRepo)" Condition="'$(AppRepo)' != ''" />
+    <AssemblyMetadata Include="ExcaliburRepo" Value="$(ExcaliburRepo)" Condition="'$(ExcaliburRepo)' != ''" />
+    <AssemblyMetadata Include="OfficialRepo" Value="$(OfficialRepo)" Condition="'$(OfficialRepo)' != ''" />
+    <AssemblyMetadata Include="ReleaseMirror" Value="$(ReleaseMirror)" Condition="'$(ReleaseMirror)' != ''" />
+    <AssemblyMetadata Include="AppVersion" Value="$(AppVersion)" Condition="'$(AppVersion)' != ''" />
+  </ItemGroup>
+
+</Project>
