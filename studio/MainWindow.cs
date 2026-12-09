@@ -502,12 +502,34 @@ public sealed class MainWindow : Window
         var have = Have;
         var supported = game != null && EngineKit.GameMatches(game, latest);
         var copy = GameCopy.IsCopy(game);
+        var steam = copy ? SteamSide(false) : default;
         var filesNote = CheckFiles(latest?.GameFileList);
         main.IsEnabled = !running;
         if (game == null)
         {
             Status("Brawlhalla not found", "Install it from Steam, or show where it is.", "Locate", Look.Folder, () => _ = Locate());
             main.IsEnabled = true;
+        }
+        else if (copy && !steam.Checked)
+        {
+            Status("Checking Brawlhalla version", "Checking this copy against Steam. Keep Brawlhalla installed in Steam so its version can be verified.",
+                "Play", Look.Play, () => { });
+            main.IsEnabled = false;
+        }
+        else if (copy && steam.Changed)
+        {
+            if (steam.Matches && latest != null)
+            {
+                Status("Update available", $"Excalibur {latest.Name} supports Steam's Brawlhalla. Update copies the new files and rebuilds Excalibur.",
+                    "Update", Look.Refresh, () => _ = UpdateCopy());
+                main.IsEnabled = !running;
+            }
+            else
+            {
+                Status("Brawlhalla versions don't match", $"Steam updated Brawlhalla. This copy uses {EngineKit.InstalledVersion(game) ?? "an older version"}. Waiting for a compatible Excalibur release.",
+                    "Play", Look.Play, () => { });
+                main.IsEnabled = false;
+            }
         }
         else if (installed != null && EngineKit.Original(game))
         {
@@ -518,7 +540,7 @@ public sealed class MainWindow : Window
         else if (installed == null || !EngineKit.LauncherOk(game))
         {
             Status("Ready to install", installed != null ? "Steam put Brawlhalla's own launcher back. Install Excalibur again."
-                : !supported ? filesNote ?? "This Brawlhalla version isn't supported yet. Excalibur will update for it soon."
+                : !supported ? filesNote ?? "This Brawlhalla version isn't supported yet. Waiting for a compatible Excalibur release."
                 : have == null ? Releases.LatestUrl == null ? "This copy of the app has no release address."
                     : !checkedOnline ? "Checking for the latest version..."
                     : Releases.Reached(Product.Excalibur) ? "No Excalibur release yet." : "Can't reach the update server right now."
@@ -551,7 +573,7 @@ public sealed class MainWindow : Window
         else
         {
             Status(running ? "Playing" : "Ready to play", running ? "" : GameCopy.Behind(copy, installed, have, SteamSide(false).Changed, "Excalibur") ?? "Everything is up to date.",
-                "Play", Look.Play, () => GameFinder.Play(game));
+                "Play", Look.Play, () => _ = PlayExcalibur());
         }
         if (running && title.Text is "Ready to install" or "Update available") detail.Text = "Close Brawlhalla first.";
         tag.Text = installed is { Length: > 0 } ? installed : have ?? "Excalibur";
@@ -1006,7 +1028,7 @@ public sealed class MainWindow : Window
         }
         if (GameCopy.IsCopy(target) && EngineKit.Installed(target) != null && !EngineKit.GameMatches(steam, latest))
         {
-            Notify("Not updated yet", "Excalibur isn't out for Steam's new Brawlhalla yet. This copy keeps playing until it is, so update it then.", NotificationType.Warning);
+            Notify("Not updated yet", "Waiting for a compatible Excalibur release for Steam's new Brawlhalla.", NotificationType.Warning);
             return;
         }
         if (!await CopyGame(steam, target, steam)) return;
@@ -1014,10 +1036,29 @@ public sealed class MainWindow : Window
             NotificationType.Information);
     }
 
-    (string Key, DateTime At, bool Matches, bool Changed) steamCheck;
+    async Task PlayExcalibur()
+    {
+        if (working || game is not { } target || GameFinder.GameRunning()) return;
+        main.IsEnabled = false;
+        if (GameCopy.IsCopy(target))
+        {
+            var steam = await Task.Run(() => GameCopy.SteamState(target, GameFinder.SteamInstall(), _ => false));
+            if (game != target || !steam.Checked || steam.Changed)
+            {
+                steamCheck = default;
+                Refresh();
+                return;
+            }
+        }
+        if (!EngineKit.InstalledGameMatches(target, false)) { Refresh(); return; }
+        GameFinder.Play(target);
+        Refresh();
+    }
+
+    (string Key, DateTime At, bool Matches, bool Changed, bool Checked) steamCheck;
     bool steamChecking;
 
-    (bool Matches, bool Changed) SteamSide(bool forOfficial)
+    (bool Matches, bool Changed, bool Checked) SteamSide(bool forOfficial)
     {
         var key = $"{game}|{forOfficial}|{latest?.Name}|{latestOfficial?.Name}";
         var known = steamCheck.Key == key;
@@ -1031,19 +1072,24 @@ public sealed class MainWindow : Window
                 .ContinueWith(done => Dispatcher.UIThread.Post(() =>
                 {
                     steamChecking = false;
-                    if (!done.IsCompletedSuccessfully) return;
-                    var changed = steamCheck.Key != key || (steamCheck.Matches, steamCheck.Changed) != done.Result;
-                    steamCheck = (key, DateTime.UtcNow, done.Result.Matches, done.Result.Changed);
+                    if (!done.IsCompletedSuccessfully) { steamCheck = default; return; }
+                    var changed = steamCheck.Key != key || (steamCheck.Matches, steamCheck.Changed, steamCheck.Checked) != done.Result;
+                    steamCheck = (key, DateTime.UtcNow, done.Result.Matches, done.Result.Changed, done.Result.Checked);
                     if (changed) Refresh();
                 }));
         }
-        return known ? (steamCheck.Matches, steamCheck.Changed) : (false, false);
+        return known ? (steamCheck.Matches, steamCheck.Changed, steamCheck.Checked) : (false, false, false);
     }
 
     async Task UpdateCopy()
     {
         if (working || game is not { } copy || GameFinder.SteamInstall() is not { } steam) return;
         if (GameFinder.GameRunning()) { detail.Text = "Close Brawlhalla first."; return; }
+        if (official ? !EngineKit.OfficialMatches(steam, latestOfficial) : latest == null || !EngineKit.GameMatches(steam, latest))
+        {
+            Notify("Waiting for an update", "Steam's Brawlhalla doesn't match the available release yet.", NotificationType.Warning);
+            return;
+        }
         steamCheck = default;
         if (!await CopyGame(steam, copy, copy)) return;
         steamCheck = default;

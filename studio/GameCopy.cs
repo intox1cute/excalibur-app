@@ -87,11 +87,11 @@ public static class GameCopy
         return $"Steam's Brawlhalla was updated. This copy keeps playing {product} {installed} until {product} is out for it.";
     }
 
-    public static (bool Matches, bool Changed) SteamState(string copy, string? steam, Func<string, bool> releaseMatches)
+    public static (bool Matches, bool Changed, bool Checked) SteamState(string copy, string? steam, Func<string, bool> releaseMatches)
     {
-        if (steam == null || GameFinder.IsSteamInstall(copy)) return (false, false);
-        var changed = GameFiles.Fingerprint(steam) is { } s && s != GameFiles.Fingerprint(copy);
-        return (releaseMatches(steam), changed);
+        if (steam == null || GameFinder.IsSteamInstall(copy) || GameFiles.SameCore(steam, copy) is not { } same)
+            return (false, false, false);
+        return (releaseMatches(steam), !same, true);
     }
 
     public static string? Unused(string? game)

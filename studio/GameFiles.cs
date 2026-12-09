@@ -69,6 +69,15 @@ public static class GameFiles
         return differ;
     }
 
+    public static bool? SameCore(string first, string second)
+    {
+        if (Listing(first) is not { } a || Listing(second) is not { } b) return null;
+        var left = a.Where(p => Core(p.Key)).ToDictionary(p => p.Key, p => p.Value, StringComparer.OrdinalIgnoreCase);
+        var right = b.Where(p => Core(p.Key)).ToDictionary(p => p.Key, p => p.Value, StringComparer.OrdinalIgnoreCase);
+        if (!left.ContainsKey("BrawlhallaAir.swf") || !right.ContainsKey("BrawlhallaAir.swf")) return null;
+        return left.Count == right.Count && left.All(p => right.TryGetValue(p.Key, out var hash) && hash == p.Value);
+    }
+
     public static bool Core(string name)
     {
         var n = name.Replace(" (missing)", "");
