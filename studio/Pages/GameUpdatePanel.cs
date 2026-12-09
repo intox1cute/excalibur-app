@@ -23,11 +23,11 @@ public sealed class GameUpdatePanel : UserControl
         if (Directory.Exists(GameUpdatePreparation.Reports))
             report = Directory.EnumerateDirectories(GameUpdatePreparation.Reports).OrderDescending()
                 .FirstOrDefault(p => File.Exists(Path.Combine(p, "protocol.json")) && File.Exists(Path.Combine(p, "tables.json")));
-        prepare = Look.Secondary("Analyze game update", Look.Refresh, () => _ = Prepare());
-        apply = Look.Secondary("Apply game tables", Look.Download, () => _ = Apply());
-        publish = Look.Secondary("Build and publish release", Look.Tag, () => _ = Publish());
+        prepare = Look.Secondary("Prepare local update", Look.Refresh, () => _ = Prepare());
+        apply = Look.Secondary("Apply game tables locally", Look.Download, () => _ = Apply());
+        publish = Look.Secondary("Publish to GitHub", Look.Tag, () => _ = Publish());
         choose = Look.Secondary("Choose engine repository", Look.Folder, () => _ = ChooseRepository());
-        open = Look.Secondary("Open report", Look.Logs, () => { if (report != null) Ui.OpenFile(Path.Combine(report, "README.md")); });
+        open = Look.Secondary("Open report", Look.Logs, () => _ = OpenReport());
         Content = new StackPanel
         {
             Spacing = 9, Margin = new Avalonia.Thickness(0, 8, 0, 8),
@@ -35,7 +35,7 @@ public sealed class GameUpdatePanel : UserControl
             {
                 new TextBlock
                 {
-                    Text = "Compare the installed Excalibur baseline with Steam's new patch. Review the report, update and commit compatible client/server sources, then build and publish a release for players. Apply game tables updates this launcher's server data.",
+                    Text = "Prepare a local report from Steam and update game tables on this PC. Review and port changed client/server code, then publish the tested build to GitHub. Players receive Update only after a compatible release is published.",
                     TextWrapping = TextWrapping.Wrap, MaxWidth = 760, Foreground = Look.Brush(Look.Dim),
                 },
                 MainWindow.Row(prepare, open), MainWindow.Row(apply, publish), choose, status, output,
@@ -46,14 +46,47 @@ public sealed class GameUpdatePanel : UserControl
 
     void Refresh()
     {
+        repository = GameUpdatePreparation.FindEngineRepository() ?? repository;
         prepare.IsEnabled = !busy && repository != null;
+        choose.IsVisible = repository == null;
         choose.IsEnabled = !busy;
-        apply.IsEnabled = !busy && report != null;
+        apply.IsEnabled = !busy && report != null && !GameUpdatePreparation.TablesAlreadyApplied(report);
         publish.IsEnabled = !busy && report != null && repository != null;
-        open.IsEnabled = report != null;
-        if (!busy) status.Text = report != null ? "Report ready. Review it before applying server tables."
+        open.IsEnabled = !busy && report != null;
+        if (!busy) status.Text = report != null ? GameUpdatePreparation.TablesAlreadyApplied(report)
+                ? "Local tables applied. Review the report and port the client/server changes before publishing."
+                : "Report ready. Review it and apply the local server tables."
             : repository == null ? "Choose your excalibur-engine source folder to enable analysis."
-            : "Engine repository: " + repository;
+            : "Ready to prepare a local update.";
+    }
+
+    async Task OpenReport()
+    {
+        if (report == null || busy) return;
+        var path = Path.Combine(report, "README.md");
+        if (!File.Exists(path)) { status.Text = "Report file is missing: " + path; return; }
+        var owner = TopLevel.GetTopLevel(this) as Window;
+        var dialog = new Window
+        {
+            Title = "Excalibur update report", Width = 820, Height = 650, MinWidth = 480, MinHeight = 360,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Look.Brush(Look.Panel),
+        };
+        var body = new TextBox
+        {
+            Text = await File.ReadAllTextAsync(path), IsReadOnly = true, AcceptsReturn = true,
+            TextWrapping = TextWrapping.Wrap,
+        };
+        var buttons = MainWindow.Row(
+            Look.Secondary("Open report folder", Look.Folder, () => Ui.Open(report)),
+            Look.Secondary("Close", Look.Stop, () => dialog.Close()));
+        DockPanel.SetDock(buttons, Dock.Bottom);
+        dialog.Content = new DockPanel
+        {
+            Margin = new Avalonia.Thickness(18),
+            Children = { buttons, body },
+        };
+        if (owner != null) await dialog.ShowDialog(owner);
+        else dialog.Show();
     }
 
     async Task ChooseRepository()
@@ -85,6 +118,11 @@ public sealed class GameUpdatePanel : UserControl
         {
             report = await GameUpdatePreparation.PrepareAsync(baseline, steam, repository, engine.Python ?? Project.Find().Python,
                 new Progress<string>(line => { status.Text = line; output.Text += line + Environment.NewLine; }));
+            if (HostedServer.Downloaded && !GameUpdatePreparation.TablesAlreadyApplied(report))
+            {
+                await GameUpdatePreparation.ApplyTablesAsync(report, engine.Python ?? Project.Find().Python);
+                output.Text += "Game tables applied locally. Client and protocol changes still require review." + Environment.NewLine;
+            }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or SwzException or System.ComponentModel.Win32Exception or System.Text.Json.JsonException)
         {
@@ -100,7 +138,7 @@ public sealed class GameUpdatePanel : UserControl
         try
         {
             await GameUpdatePreparation.ApplyTablesAsync(report, engine.Python ?? Project.Find().Python);
-            output.Text += "Server game tables applied. The previous data folder is retained; applied.json records its setting." + Environment.NewLine;
+            output.Text += "Server game tables applied locally. The previous data folder is retained." + Environment.NewLine;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception or System.Text.Json.JsonException)
         {

@@ -33,6 +33,7 @@ def publish_command(rid: str, repo: str | None = None, repos: dict[str, str] | N
     extra += [f"-p:ApplicationIcon={icon}"] if icon and rid.startswith("win") else []
     return ["dotnet", "publish", str(ROOT / "studio" / "Excalibur.csproj"), "-c", "Release", "-r", rid,
             "--self-contained", "true", "-p:PublishSingleFile=true", "-p:IncludeNativeLibrariesForSelfExtract=true", "-p:DebugType=none",
+            f"-p:OutputPath={ROOT / 'build' / 'studio-intermediate' / rid}",
             *extra, "-o", str(ROOT / "build" / "studio-app" / rid)]
 
 

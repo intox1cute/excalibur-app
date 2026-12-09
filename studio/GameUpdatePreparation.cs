@@ -32,6 +32,25 @@ public static class GameUpdatePreparation
     public static bool ValidRepository(string? folder) =>
         folder != null && File.Exists(Path.Combine(folder, "tools", "prepare_update.py"));
 
+    public static bool TablesAlreadyApplied(string report)
+    {
+        try
+        {
+            var active = HostedServer.Setting("game_data");
+            if (active != null && Directory.Exists(active))
+            {
+                var marker = Path.Combine(active, "excalibur-update.json");
+                if (File.Exists(marker) && (string?)JsonNode.Parse(File.ReadAllText(marker))?["tables_sha256"]
+                    == Hash(Path.Combine(report, "tables.json"))) return true;
+            }
+            var applied = JsonNode.Parse(File.ReadAllText(Path.Combine(report, "applied.json")));
+            var folder = (string?)applied?["game_data"];
+            return folder != null && Directory.Exists(folder)
+                && string.Equals(active, folder, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception) { return false; }
+    }
+
     public static async Task<string> PrepareAsync(string baseline, string steam, string repository, string python, IProgress<string> progress)
     {
         if (!ValidRepository(repository)) throw new InvalidOperationException("Choose the excalibur-engine source repository first.");
@@ -130,6 +149,8 @@ public static class GameUpdatePreparation
 
     public static async Task ApplyTablesAsync(string report, string python)
     {
+        if (TablesAlreadyApplied(report))
+            throw new InvalidOperationException("These game tables are already active on this PC.");
         if (!HostedServer.Downloaded) throw new InvalidOperationException("Download the server in this launcher first.");
         if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("BH_GAME_DATA")))
             throw new InvalidOperationException("BH_GAME_DATA overrides the server settings. Update or remove that environment variable before applying tables here.");
@@ -154,6 +175,10 @@ public static class GameUpdatePreparation
                 Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
                 File.Copy(source, destination);
             }
+            JsonFiles.Write(Path.Combine(target, "excalibur-update.json"), new JsonObject
+            {
+                ["tables_sha256"] = Hash(Path.Combine(report, "tables.json")),
+            });
         });
         var restart = HostedServer.Running;
         if (restart)
