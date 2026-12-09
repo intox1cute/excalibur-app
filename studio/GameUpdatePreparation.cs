@@ -10,6 +10,7 @@ namespace ExcaliburStudio;
 
 public static class GameUpdatePreparation
 {
+    public sealed class ToolReportedFailure : Exception { }
     public static string Reports => Path.Combine(ExcaliburFolders.Build, "Updates");
     static string Hash(string path)
     {
@@ -31,6 +32,26 @@ public static class GameUpdatePreparation
 
     public static bool ValidRepository(string? folder) =>
         folder != null && File.Exists(Path.Combine(folder, "tools", "prepare_update.py"));
+
+    public static string? ReleaseBlocker(string? report, string? repository)
+    {
+        if (report == null || repository == null) return "Prepare a local report first.";
+        try
+        {
+            var expected = (string?)JsonNode.Parse(File.ReadAllText(Path.Combine(report, "protocol.json")))?["steam_sha256"];
+            var versionFile = File.ReadAllText(Path.Combine(repository, "tools", "player_kit.py"));
+            var version = Regex.Match(versionFile, "(?m)^VERSION\\s*=\\s*\"([^\"]+)\"").Groups[1].Value;
+            if (expected == null || version.Length == 0) return "The report or build version cannot be read.";
+            var swf = Path.Combine(repository, "versions", version, "BrawlhallaAir.swf");
+            if (!File.Exists(swf) || Hash(swf) != expected)
+                return $"Publishing is locked: the client build still targets {version}. Port and test the new Steam client first.";
+            return null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            return "Publishing is locked: " + e.Message;
+        }
+    }
 
     public static bool TablesAlreadyApplied(string report)
     {
@@ -102,7 +123,7 @@ public static class GameUpdatePreparation
             while (await reader.ReadLineAsync() is { } line) progress.Report(line);
         }
         await Task.WhenAll(Read(process.StandardOutput), Read(process.StandardError), process.WaitForExitAsync());
-        if (process.ExitCode != 0) throw new InvalidOperationException(tool + " failed. The output above contains the cause.");
+        if (process.ExitCode != 0) throw new ToolReportedFailure();
     }
 
     static void ExtractTables(string snapshot, string report, IProgress<string> progress)

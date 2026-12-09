@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 
 namespace ExcaliburStudio;
 
@@ -12,6 +13,7 @@ public sealed class GameUpdatePanel : UserControl
     readonly Button prepare, apply, choose, open, publish;
     readonly TextBlock status = new() { TextWrapping = TextWrapping.Wrap, Foreground = Look.Brush(Look.Dim), MaxWidth = 760 };
     readonly TextBox output = new() { IsReadOnly = true, AcceptsReturn = true, Height = 125, TextWrapping = TextWrapping.Wrap };
+    readonly DispatcherTimer readinessTimer;
     string? repository = GameUpdatePreparation.FindEngineRepository();
     string? report;
     bool busy;
@@ -41,6 +43,9 @@ public sealed class GameUpdatePanel : UserControl
                 MainWindow.Row(prepare, open), MainWindow.Row(apply, publish), choose, status, output,
             },
         };
+        readinessTimer = new DispatcherTimer(TimeSpan.FromSeconds(3), DispatcherPriority.Background, (_, _) => Refresh());
+        AttachedToVisualTree += (_, _) => readinessTimer.Start();
+        DetachedFromVisualTree += (_, _) => readinessTimer.Stop();
         Refresh();
     }
 
@@ -51,13 +56,14 @@ public sealed class GameUpdatePanel : UserControl
         choose.IsVisible = repository == null;
         choose.IsEnabled = !busy;
         apply.IsEnabled = !busy && report != null && !GameUpdatePreparation.TablesAlreadyApplied(report);
-        publish.IsEnabled = !busy && report != null && repository != null;
+        var blocker = !busy && report != null ? GameUpdatePreparation.ReleaseBlocker(report, repository) : null;
+        publish.IsEnabled = !busy && report != null && repository != null && blocker == null;
         open.IsEnabled = !busy && report != null;
-        if (!busy) status.Text = report != null ? GameUpdatePreparation.TablesAlreadyApplied(report)
+        if (!busy) status.Text = blocker ?? (report != null ? GameUpdatePreparation.TablesAlreadyApplied(report)
                 ? "Local tables applied. Review the report and port the client/server changes before publishing."
                 : "Report ready. Review it and apply the local server tables."
             : repository == null ? "Choose your excalibur-engine source folder to enable analysis."
-            : "Ready to prepare a local update.";
+            : "Ready to prepare a local update.");
     }
 
     async Task OpenReport()
@@ -128,6 +134,7 @@ public sealed class GameUpdatePanel : UserControl
         {
             output.Text += e.Message + Environment.NewLine;
         }
+        catch (GameUpdatePreparation.ToolReportedFailure) { }
         finally { busy = false; Refresh(); }
     }
 
@@ -160,6 +167,7 @@ public sealed class GameUpdatePanel : UserControl
         {
             output.Text += e.Message + Environment.NewLine;
         }
+        catch (GameUpdatePreparation.ToolReportedFailure) { }
         finally { busy = false; Refresh(); }
     }
 
