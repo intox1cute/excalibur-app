@@ -180,9 +180,9 @@ public sealed partial class ModLibrary(AppState state)
 
     public static string MapArtChoiceName(string value, IEnumerable<MapArtPack> packs) => value switch
     {
-        "default" => "The game's default",
+        "default" => Localization.Text("The game's default"),
         "shuffle" => "Shuffle",
-        "mass" => "Mass random",
+        "mass" => Localization.Text("Mass random"),
         _ => packs.FirstOrDefault(p => p.Id == value)?.Name ?? value,
     };
 
@@ -253,8 +253,8 @@ public sealed partial class ModLibrary(AppState state)
 
     public string? Restore(SetAside a)
     {
-        if (state.GameRunning) return "Close Brawlhalla first. It keeps mod files open.";
-        if (Folder is not { } mods || state.Paths?.Game is null) return "Excalibur isn't installed.";
+        if (state.GameRunning) return Localization.Text("Close Brawlhalla first. It keeps mod files open.");
+        if (Folder is not { } mods || state.Paths?.Game is null) return Localization.Text("Excalibur isn't installed.");
         var target = System.IO.Path.Combine(mods, a.Folder);
         try
         {
@@ -270,7 +270,7 @@ public sealed partial class ModLibrary(AppState state)
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return "It couldn't be moved back: " + e.Message;
+            return Localization.Text("It couldn't be moved back: ") + e.Message;
         }
     }
 
@@ -281,8 +281,8 @@ public sealed partial class ModLibrary(AppState state)
     public Bmod.BmodConvertResult ImportBmod(string file)
     {
         var name = System.IO.Path.GetFileName(file);
-        if (Folder is not { } mods) return new(Bmod.BmodOutcome.Failed, name, "Excalibur isn't installed.");
-        if (!File.Exists(file)) return new(Bmod.BmodOutcome.Failed, name, "The file is gone.");
+        if (Folder is not { } mods) return new(Bmod.BmodOutcome.Failed, name, Localization.Text("Excalibur isn't installed."));
+        if (!File.Exists(file)) return new(Bmod.BmodOutcome.Failed, name, Localization.Text("The file is gone."));
         if (!file.EndsWith(".bmod", StringComparison.OrdinalIgnoreCase)) return new(Bmod.BmodOutcome.Failed, name, "Only .bmod files can be imported here.");
         if (state.Paths?.Game is { } game && Directory.Exists(game) && AsideOf("replaced") is { } replaced)
         {
@@ -290,14 +290,14 @@ public sealed partial class ModLibrary(AppState state)
             if (done.Outcome != Bmod.BmodOutcome.ForTheGame) return done;
         }
         return CopyForTheGame(file, mods) is { } why ? new(Bmod.BmodOutcome.Failed, name, why) :
-            new(Bmod.BmodOutcome.ForTheGame, name, "Brawlhalla converts it at its next start");
+            new(Bmod.BmodOutcome.ForTheGame, name, Localization.Text("Brawlhalla converts it at its next start"));
     }
 
     public Bmod.BmodConvertResult ConvertWaiting(string file)
     {
         var name = System.IO.Path.GetFileName(file);
         if (Folder is not { } mods || state.Paths?.Game is not { } game || !Directory.Exists(game) || AsideOf("replaced") is not { } replaced)
-            return new(Bmod.BmodOutcome.ForTheGame, name, "Brawlhalla converts it at its next start");
+            return new(Bmod.BmodOutcome.ForTheGame, name, Localization.Text("Brawlhalla converts it at its next start"));
         var done = Bmod.BmodConverter.Convert(file, mods, replaced, game);
         if (done.Outcome is Bmod.BmodOutcome.Converted or Bmod.BmodOutcome.Already && done.Folder != null &&
             File.Exists(System.IO.Path.Combine(done.Folder, name)))
@@ -327,7 +327,7 @@ public sealed partial class ModLibrary(AppState state)
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return "It couldn't be copied: " + e.Message;
+            return Localization.Text("It couldn't be copied: ") + e.Message;
         }
     }
 
@@ -335,7 +335,7 @@ public sealed partial class ModLibrary(AppState state)
 
     public string? InstallDownload(string entry, byte[] package, string uploader = "")
     {
-        if (Folder is not { } mods || state.Paths?.Game is not { } game) return "Excalibur isn't installed.";
+        if (Folder is not { } mods || state.Paths?.Game is not { } game) return Localization.Text("Excalibur isn't installed.");
         IReadOnlyList<PackedFile> files;
         try
         {
@@ -362,7 +362,7 @@ public sealed partial class ModLibrary(AppState state)
         if (m == null || id.Length == 0 || Identity(id, Str(m["version"]), text) != entry) return "its contents aren't the ones offered";
         if (!ModPackage.SafeFolder(id)) return "its id can't be a folder name";
         var old = Load().Where(x => x.Id == id && x.InPack == null).ToList();
-        if (old.Count > 0 && state.GameRunning) return "Close Brawlhalla first. It has the installed " + id + "'s files open.";
+        if (old.Count > 0 && state.GameRunning) return Localization.Text("Close Brawlhalla first. It has the installed ") + id + "'s files open.";
         string? dir = null;
         try
         {

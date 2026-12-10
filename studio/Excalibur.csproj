@@ -15,6 +15,7 @@
   <ItemGroup>
     <AvaloniaResource Include="Assets/Excalibur.ico" />
     <EmbeddedResource Include="Assets/regions.json" LogicalName="Excalibur.Regions" />
+    <EmbeddedResource Include="Assets/ru.json" LogicalName="Excalibur.Language.ru" />
     <PackageReference Include="Avalonia" Version="$(AvaloniaVersion)" />
     <PackageReference Include="Avalonia.Desktop" Version="$(AvaloniaVersion)" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="$(AvaloniaVersion)" />

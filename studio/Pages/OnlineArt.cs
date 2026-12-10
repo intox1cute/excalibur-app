@@ -65,11 +65,11 @@ public sealed partial class OnlinePage
 
     static string WeaponShown(string key) => key switch
     {
-        "RocketLance" => "Rocket Lance",
+        "RocketLance" => Localization.Text("Rocket Lance"),
         "Pistol" => "Blasters",
         "Fists" => "Gauntlets",
         "Katar" => "Katars",
-        "Boots" => "Battle Boots",
+        "Boots" => Localization.Text("Battle Boots"),
         "GreatSword" => "Greatsword",
         "Orb" => "Orb",
         _ => ReplayNames.Spaced(key),
@@ -222,7 +222,7 @@ public sealed partial class OnlinePage
         if (rating is not JsonObject r || OnlineService.Num(r["rating"]) is not { } value) return ("Unrated", "");
         var games = OnlineService.Num(r["games"]) ?? 0;
         var need = OnlineService.Num(r["placement"]) ?? 10;
-        if (games < need) return ($"Placement {games:0}/{need:0}", "");
+        if (games < need) return (Localization.Format($"Placement {games:0}/{need:0}"), "");
         var tier = OnlineService.Text(r["tier"]);
         return (tier is { Length: > 0 } && tier != "Unranked" ? tier : "Unranked", value.ToString("0"));
     }

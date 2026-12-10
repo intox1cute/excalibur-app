@@ -16,7 +16,7 @@ public sealed class ServerPage : UserControl
     readonly StackPanel buttons = new() { Orientation = Orientation.Horizontal, Spacing = 10, Margin = new Thickness(0, 8, 0, 0) };
     readonly ProgressBar download = new() { Height = 5, Minimum = 0, Maximum = 1, IsVisible = false, Margin = new Thickness(0, 8, 0, 0) };
     readonly LogView log = new() { Margin = new Thickness(0, 4, 0, 0) };
-    readonly TextBlock logHead = new() { Text = "SERVER LOG", FontSize = 11, LetterSpacing = 1.5, FontWeight = FontWeight.SemiBold, Foreground = Look.Brush(Look.Dim), Margin = new Thickness(0, 6, 0, 0) };
+    readonly TextBlock logHead = new() { Text = Localization.Text("SERVER LOG"), FontSize = 11, LetterSpacing = 1.5, FontWeight = FontWeight.SemiBold, Foreground = Look.Brush(Look.Dim), Margin = new Thickness(0, 6, 0, 0) };
     readonly FileTail tail = new();
     readonly Grid addresses = new() { ColumnDefinitions = new ColumnDefinitions("130,Auto,Auto"), RowSpacing = 4, Margin = new Thickness(0, 4, 0, 0) };
     readonly ContentControl settings = new();
@@ -35,12 +35,12 @@ public sealed class ServerPage : UserControl
         this.engine = engine;
         this.game = game;
         this.release = release;
-        var card = Look.Card("Your server", Look.Server, hostValue, hostSub, new StackPanel { Children = { addresses, download, buttons } });
+        var card = Look.Card(Localization.Text("Your server"), Look.Server, hostValue, hostSub, new StackPanel { Children = { addresses, download, buttons } });
         var top = new StackPanel
         {
             Spacing = 16, MaxWidth = 1100, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 12),
-            Children = { new TextBlock { Text = "Server", FontSize = 30, FontWeight = FontWeight.Bold, Foreground = Look.Brush(Look.Text) }, card,
-                new Expander { Header = "Game updates (developer)", Content = new GameUpdatePanel(engine, game) }, sectionBar },
+            Children = { new TextBlock { Text = Localization.Text("Server"), FontSize = 30, FontWeight = FontWeight.Bold, Foreground = Look.Brush(Look.Text) }, card,
+                new Expander { Header = Localization.Text("Game updates (developer)"), Content = new GameUpdatePanel(engine, game) }, sectionBar },
         };
         DockPanel.SetDock(top, Dock.Top);
         Content = new DockPanel { Children = { top, body } };
@@ -98,34 +98,34 @@ public sealed class ServerPage : UserControl
         }
         if (!HostedServer.Downloaded)
         {
-            hostValue.Text = "Not installed";
-            hostSub.Text = engine.Python == null ? "Install Excalibur first. The server runs on its tools."
-                : release()?.ServerPackage == null ? "Not in this release." : "";
-            var get = Look.Secondary("Download server", Look.Download, () => _ = Download());
+            hostValue.Text = Localization.Text("Not installed");
+            hostSub.Text = engine.Python == null ? Localization.Text("Install Excalibur first. The server runs on its tools.")
+                : release()?.ServerPackage == null ? Localization.Text("Not in this release.") : "";
+            var get = Look.Secondary(Localization.Text("Download server"), Look.Download, () => _ = Download());
             get.IsEnabled = release()?.ServerPackage != null && engine.Python != null;
             buttons.Children.Add(get);
             return;
         }
         var running = HostedServer.Running;
         var taken = !running && HostedServer.PortTaken;
-        hostValue.Text = running ? $"Running on port {HostedServer.Port}" : taken ? $"Port {HostedServer.Port} is in use" : "Stopped";
-        hostSub.Text = taken ? "Another program uses this port." : "";
+        hostValue.Text = running ? Localization.Format($"Running on port {HostedServer.Port}") : taken ? Localization.Format($"Port {HostedServer.Port} is in use") : Localization.Text("Stopped");
+        hostSub.Text = taken ? Localization.Text("Another program uses this port.") : "";
         addresses.IsVisible = running;
         if (running && DateTime.Now - addressesAt > TimeSpan.FromMinutes(1)) _ = ShowAddresses();
         if (!running) addressesAt = DateTime.MinValue;
         var newer = HostedServer.UpdateAvailable(release()?.ServerPackage);
-        if (newer) hostSub.Text = taken ? "Another program uses this port. A server update is ready." : "A server update is ready.";
+        if (newer) hostSub.Text = taken ? Localization.Text("Another program uses this port. A server update is ready.") : Localization.Text("A server update is ready.");
         var stuck = taken || HostedServer.Orphaned;
         if (taken && HostedServer.PortUserNames(HostedServer.Port) is { Length: > 0 } users)
-            hostSub.Text = $"Used by {users}." + (newer ? " A server update is ready." : "");
+            hostSub.Text = Localization.Format($"Used by {users}.") + (newer ? Localization.Text(" A server update is ready.") : "");
         if (!stuck) forceNote = null;
         if (forceNote != null) hostSub.Text = forceNote;
         if (stuck) buttons.Children.Add(ForceStopButton());
-        if (running && newer) buttons.Children.Add(Look.Secondary("Update", Look.Refresh, () => _ = Download()));
-        if (running) buttons.Children.Add(Look.Secondary("Stop", Look.Stop, () => _ = Act(HostedServer.StopAsync)));
+        if (running && newer) buttons.Children.Add(Look.Secondary(Localization.Text("Update"), Look.Refresh, () => _ = Download()));
+        if (running) buttons.Children.Add(Look.Secondary(Localization.Text("Stop"), Look.Stop, () => _ = Act(HostedServer.StopAsync)));
         else
         {
-            var start = Look.Secondary("Start", Look.Play, () => _ = Act(() =>
+            var start = Look.Secondary(Localization.Text("Start"), Look.Play, () => _ = Act(() =>
             {
                 HostedServer.Start(engine.Python!);
                 if (game() is { } g) EngineKit.AddOwnServer(g);
@@ -133,24 +133,24 @@ public sealed class ServerPage : UserControl
             }));
             start.IsEnabled = engine.Python != null && !taken;
             buttons.Children.Add(start);
-            if (newer) buttons.Children.Add(Look.Secondary("Update", Look.Refresh, () => _ = Download()));
+            if (newer) buttons.Children.Add(Look.Secondary(Localization.Text("Update"), Look.Refresh, () => _ = Download()));
         }
-        buttons.Children.Add(Look.Secondary("Open folder", Look.Folder, () => Ui.Open(HostedServer.Folder, missing: "The server isn't installed on this PC yet. Download it first.")));
+        buttons.Children.Add(Look.Secondary(Localization.Text("Open folder"), Look.Folder, () => Ui.Open(HostedServer.Folder, missing: Localization.Text("The server isn't installed on this PC yet. Download it first."))));
     }
 
     Control SettingsCard()
     {
         if (!HostedServer.Downloaded) return new Panel { IsVisible = false };
-        var name = Field(HostedServer.Setting("server_name") ?? "", "Excalibur server");
+        var name = Field(HostedServer.Setting("server_name") ?? "", Localization.Text("Excalibur server"));
         var port = Field(HostedServer.Port.ToString(), "7910");
-        var id = Field(HostedServer.Setting("discord_client_id") ?? "", "Discord application ID");
-        var secret = Field(HostedServer.Setting("discord_client_secret") ?? "", "Discord client secret");
+        var id = Field(HostedServer.Setting("discord_client_id") ?? "", Localization.Text("Discord application ID"));
+        var secret = Field(HostedServer.Setting("discord_client_secret") ?? "", Localization.Text("Discord client secret"));
         secret.PasswordChar = '•';
         var url = Field(HostedServer.Setting("public_url") ?? "", "http://your-address:7911");
         var state = new TextBlock { FontSize = 12, Foreground = Look.Brush(Look.Dim), VerticalAlignment = VerticalAlignment.Center };
-        var save = Look.Secondary("Save", Look.Check, () => _ = Save());
+        var save = Look.Secondary(Localization.Text("Save"), Look.Check, () => _ = Save());
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("150,*"), RowSpacing = 8, Margin = new Thickness(0, 4, 0, 0) };
-        foreach (var (label, box) in new (string, TextBox)[] { ("Name", name), ("Port", port), ("Discord app ID", id), ("Discord secret", secret), ("Sign-in address", url) })
+        foreach (var (label, box) in new (string, TextBox)[] { (Localization.Text("Name"), name), ("Port", port), (Localization.Text("Discord app ID"), id), (Localization.Text("Discord secret"), secret), (Localization.Text("Sign-in address"), url) })
         {
             var row = grid.RowDefinitions.Count;
             grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
@@ -161,23 +161,23 @@ public sealed class ServerPage : UserControl
             grid.Children.Add(text);
             grid.Children.Add(box);
         }
-        return Look.Card("Settings", Look.Tune, new TextBlock { Text = HostedServer.Setting("server_name") ?? "Excalibur server" },
+        return Look.Card(Localization.Text("Settings"), Look.Tune, new TextBlock { Text = HostedServer.Setting("server_name") ?? Localization.Text("Excalibur server") },
             new TextBlock(), new StackPanel { Children = { grid, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10,
                 Margin = new Thickness(0, 8, 0, 0), Children = { save, state } } } });
 
         async Task Save()
         {
-            if (!int.TryParse(port.Text, out var p) || p is < 1024 or > 65534) { state.Text = "Use a port from 1024 to 65534."; return; }
+            if (!int.TryParse(port.Text, out var p) || p is < 1024 or > 65534) { state.Text = Localization.Text("Use a port from 1024 to 65534."); return; }
             HostedServer.SetSettings(name.Text?.Trim(), p, id.Text?.Trim(), secret.Text?.Trim(), url.Text?.Trim());
             if (game() is { } g) EngineKit.AddOwnServer(g);
             if (HostedServer.Running && engine.Python != null)
             {
-                state.Text = "Restarting the server...";
+                state.Text = Localization.Text("Restarting the server...");
                 await HostedServer.StopAsync();
                 HostedServer.Start(engine.Python);
                 await Task.Delay(2500);
             }
-            state.Text = "Saved";
+            state.Text = Localization.Text("Saved");
         }
     }
 
@@ -198,7 +198,7 @@ public sealed class ServerPage : UserControl
         {
             var row = addresses.RowDefinitions.Count;
             addresses.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            var copy = Look.Link("Copy", Look.Copy, () => _ = TopLevel.GetTopLevel(this)?.Clipboard?.SetTextAsync(address));
+            var copy = Look.Link(Localization.Text("Copy"), Look.Copy, () => _ = TopLevel.GetTopLevel(this)?.Clipboard?.SetTextAsync(address));
             foreach (var (c, column) in new (Control, int)[]
                      {
                          (new TextBlock { Text = name, FontSize = 13, Foreground = Look.Brush(Look.Dim), VerticalAlignment = VerticalAlignment.Center }, 0),
@@ -229,7 +229,7 @@ public sealed class ServerPage : UserControl
     {
         var port = HostedServer.Port;
         var armed = DateTime.Now < forceArmedUntil;
-        return Look.Secondary(armed ? $"Click again to stop {HostedServer.PortUserNames(port)}" : $"Force stop port {port}", Look.Stop, () =>
+        return Look.Secondary(armed ? Localization.Format($"Click again to stop {HostedServer.PortUserNames(port)}") : Localization.Format($"Force stop port {port}"), Look.Stop, () =>
         {
             if (DateTime.Now >= forceArmedUntil)
             {

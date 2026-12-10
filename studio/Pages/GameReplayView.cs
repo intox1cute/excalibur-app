@@ -53,10 +53,10 @@ public sealed class GameReplayView : DockPanel
         this.view = view;
         seekAtStart = atMs;
         Focusable = true;
-        again = Look.Secondary("Watch again", Look.Refresh, () =>
+        again = Look.Secondary(Localization.Text("Watch again"), Look.Refresh, () =>
         {
             view.Restart();
-            ShowCover("Starting the replay again…");
+            ShowCover(Localization.Text("Starting the replay again…"));
         });
         again.HorizontalAlignment = HorizontalAlignment.Center;
         again.IsVisible = false;
@@ -73,37 +73,37 @@ public sealed class GameReplayView : DockPanel
         };
         timeline = new ViewTimeline(kos) { Margin = new Thickness(0, 8, 0, 0) };
         timeline.Seek += ms => view.Seek(ms);
-        playButton = Look.Secondary("Pause", PauseIcon, TogglePause);
-        boxesButton = Look.Secondary("Show", BoxesIcon, () => { });
+        playButton = Look.Secondary(Localization.Text("Pause"), PauseIcon, TogglePause);
+        boxesButton = Look.Secondary(Localization.Text("Show"), BoxesIcon, () => { });
         boxesButton.Flyout = new Flyout { Content = ShowMenu(), Placement = Avalonia.Controls.PlacementMode.Top };
-        ToolTip.SetTip(boxesButton, "What the game draws over the match. H turns hitboxes on or off.");
-        var camera = Look.Secondary("Camera", CameraIcon, () => PressKey(86));
-        ToolTip.SetTip(camera, "Switch the game's camera. Key: V");
+        ToolTip.SetTip(boxesButton, Localization.Text("What the game draws over the match. H turns hitboxes on or off."));
+        var camera = Look.Secondary(Localization.Text("Camera"), CameraIcon, () => PressKey(86));
+        ToolTip.SetTip(camera, Localization.Text("Switch the game's camera. Key: V"));
         this.kos = kos;
         var previousKo = Look.Secondary("", Look.Left, () => JumpKo(-1));
-        ToolTip.SetTip(previousKo, "Previous KO");
+        ToolTip.SetTip(previousKo, Localization.Text("Previous KO"));
         var nextKo = Look.Secondary("", Look.Right, () => JumpKo(1));
-        ToolTip.SetTip(nextKo, "Next KO");
+        ToolTip.SetTip(nextKo, Localization.Text("Next KO"));
         var slower = Look.Secondary("", SlowerIcon, () => StepSpeed(-1));
-        ToolTip.SetTip(slower, "Slow down. Past pause it rewinds, down to -5x.");
+        ToolTip.SetTip(slower, Localization.Text("Slow down. Past pause it rewinds, down to -5x."));
         var faster = Look.Secondary("", FasterIcon, () => StepSpeed(1));
-        ToolTip.SetTip(faster, "Speed up, to 5x at most.");
+        ToolTip.SetTip(faster, Localization.Text("Speed up, to 5x at most."));
         var hint = new TextBlock
         {
-            Text = "Click the picture to use the game's keys. C pauses, [ and ] skip back and forward, 1 changes speed and V changes the camera.",
+            Text = Localization.Text("Click the picture to use the game's keys. C pauses, [ and ] skip back and forward, 1 changes speed and V changes the camera."),
             FontSize = 12, Foreground = Look.Brush(Look.Dim), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0),
         };
         var bar = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 8, 0, 0),
-            Children = { playButton, slower, faster, previousKo, nextKo, boxesButton, camera, Look.Secondary("Restart", Look.Refresh, () => view.Seek(0)), clock },
+            Children = { playButton, slower, faster, previousKo, nextKo, boxesButton, camera, Look.Secondary(Localization.Text("Restart"), Look.Refresh, () => view.Seek(0)), clock },
         };
         var bottom = new StackPanel { Children = { timeline, bar, hint } };
         SetDock(bottom, Dock.Bottom);
         Children.Add(bottom);
         Children.Add(screen);
         ShowCover(StartingText());
-        progress.Set("Starting the game", 0);
+        progress.Set(Localization.Text("Starting the game"), 0);
         foreach (var (name, _) in Options) view.SetOption(name, Chosen(name));
         view.Frame += f =>
         {
@@ -114,7 +114,7 @@ public sealed class GameReplayView : DockPanel
         view.Stopped += why => Dispatcher.UIThread.Post(() =>
         {
             if (closed) return;
-            ShowCover("The replay player stopped: " + why);
+            ShowCover(Localization.Text("The replay player stopped: ") + why);
         });
         screen.PointerMoved += (_, e) => Pointer("move", e, 0);
         screen.PointerPressed += (_, e) =>
@@ -144,13 +144,13 @@ public sealed class GameReplayView : DockPanel
     void Tick()
     {
         if (Last == null && view.State == "starting")
-            progress.Set(menuAt == null ? "Starting the game" : "Loading the replay",
+            progress.Set(menuAt == null ? Localization.Text("Starting the game") : Localization.Text("Loading the replay"),
                 menuAt == null ? StageBar.Starting(since.Elapsed) : 0.92 + Math.Min(0.07, (since.Elapsed - menuAt.Value).TotalSeconds * 0.02));
     }
 
     string StartingText() => view.Game is { } old
-        ? $"Starting Brawlhalla {old}, the version that made this replay."
-        : "Starting the replay player.";
+        ? Localization.Format($"Starting Brawlhalla {old}, the version that made this replay.")
+        : Localization.Text("Starting the replay player.");
 
     public void Close()
     {
@@ -174,8 +174,8 @@ public sealed class GameReplayView : DockPanel
 
     static readonly (string Key, string Label)[] Options =
     [
-        ("names", "Full names"), ("damage", "Damage numbers"), ("hitboxes", "Hitboxes"), ("hurtboxes", "Hurtboxes"),
-        ("stun", "Stun time"), ("impulse", "Impulse"), ("spawns", "Spawn points"),
+        ("names", Localization.Text("Full names")), ("damage", Localization.Text("Damage numbers")), ("hitboxes", "Hitboxes"), ("hurtboxes", "Hurtboxes"),
+        ("stun", Localization.Text("Stun time")), ("impulse", "Impulse"), ("spawns", Localization.Text("Spawn points")),
     ];
 
     static string OptionsFile => ExcaliburFolders.StudioFile("replay-view.json");
@@ -247,13 +247,13 @@ public sealed class GameReplayView : DockPanel
         }
         else if (state == "ended")
         {
-            status.Text = "The replay is over.";
+            status.Text = Localization.Text("The replay is over.");
             cover.IsVisible = true;
             again.IsVisible = true;
         }
         else if (state == "failed")
         {
-            ShowCover("The replay couldn't be played: " + (n.TryGetProperty("error", out var e) ? e.GetString() : "no reason given"));
+            ShowCover(Localization.Text("The replay couldn't be played: ") + (n.TryGetProperty("error", out var e) ? e.GetString() : Localization.Text("no reason given")));
         }
     }
 
@@ -289,7 +289,7 @@ public sealed class GameReplayView : DockPanel
             timeline.Update(f.NowMs, f.LengthMs);
             clock.Text = ReplaysPage.Clock(Seconds(Math.Min(f.NowMs, f.LengthMs))) + " / " + ReplaysPage.Clock(Seconds(f.LengthMs)) + "   " +
                          (f.Speed >= 0 && f.Speed < ReplayView.SpeedNames.Length ? ReplayView.SpeedNames[f.Speed] : "");
-            Look.SetContent(playButton, f.Speed == ReplayView.Paused ? "Play" : "Pause", f.Speed == ReplayView.Paused ? Look.Play : PauseIcon);
+            Look.SetContent(playButton, f.Speed == ReplayView.Paused ? Localization.Text("Play") : Localization.Text("Pause"), f.Speed == ReplayView.Paused ? Look.Play : PauseIcon);
             if (Shown == 1) AskSize();
         }
         finally

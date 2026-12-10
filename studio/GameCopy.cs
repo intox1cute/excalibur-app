@@ -42,7 +42,7 @@ public static class GameCopy
         var total = files.Values.Sum(f => new FileInfo(f).Length);
         var root = Path.GetPathRoot(Path.GetFullPath(target));
         if (root != null && new DriveInfo(root).AvailableFreeSpace < Pending(files, target))
-            throw new InvalidOperationException($"Not enough free space on {root} to copy Brawlhalla. It needs {total / (1L << 30)} GB or more.");
+            throw new InvalidOperationException(Localization.Format($"Not enough free space on {root} to copy Brawlhalla. It needs {total / (1L << 30)} GB or more."));
 
         Directory.CreateDirectory(target);
         long done = 0;
@@ -84,7 +84,7 @@ public static class GameCopy
     {
         if (!copy || installed is not { Length: > 0 }) return null;
         if ((have == null || installed == have) && !steamChanged) return null;
-        return $"Steam's Brawlhalla was updated. This copy keeps playing {product} {installed} until {product} is out for it.";
+        return Localization.Format($"Steam's Brawlhalla was updated. This copy keeps playing {product} {installed} until {product} is out for it.");
     }
 
     public static (bool Matches, bool Changed, bool Checked) SteamState(string copy, string? steam, Func<string, bool> releaseMatches)
@@ -109,13 +109,13 @@ public static class GameCopy
                 Path.GetFullPath(root).TrimEnd('\\', '/') + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
         var kept = new[] { Path.Combine(copy, "excalibur-engine"), EngineKit.SavesDir(copy), EngineKit.Storage(copy), EngineKit.Storage(copy, true) };
         if (kept.Any(dir => Inside(dir, copy) && Directory.Exists(dir)))
-            return "The copy still has Excalibur's engine or saves in it, so it wasn't deleted. Open it and move them out first.";
+            return Localization.Text("The copy still has Excalibur's engine or saves in it, so it wasn't deleted. Open it and move them out first.");
         return null;
     }
 
     public static async Task DeleteInstallAsync(string copy)
     {
-        if (!IsCopy(copy)) throw new InvalidOperationException("That's not a separate install, so it wasn't deleted.");
+        if (!IsCopy(copy)) throw new InvalidOperationException(Localization.Text("That's not a separate install, so it wasn't deleted."));
         if (CantDelete(copy) is { } why) throw new InvalidOperationException(why);
         var engine = EngineKit.EngineDir(copy);
         var saves = new[] { EngineKit.Storage(copy), EngineKit.Storage(copy, true), Path.Combine(engine, "storage"), Path.Combine(engine, "storage-official") };

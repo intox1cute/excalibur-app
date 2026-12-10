@@ -51,10 +51,10 @@ public sealed class GameSettings(AppState state)
 
     public static readonly LaunchToggle[] Toggles =
     [
-        new("-noskulls", "No skulls", "Maps without skulls and the bouncy bomb's safe look."),
-        new("-broadcaster", "Broadcaster mode", "For casting or streaming team matches. In a custom room, the host can give each team a fixed colour that shows on the legends, scoreboard, name tags, KO effects and stage select. Leave it off for normal play."),
-        new("-showversion", "Show version", "The game's version at the bottom left of the menus."),
-        new("-steamdeck", "Steam Deck mode", "The Steam Deck layout and settings."),
+        new("-noskulls", Localization.Text("No skulls"), Localization.Text("Maps without skulls and the bouncy bomb's safe look.")),
+        new("-broadcaster", Localization.Text("Broadcaster mode"), Localization.Text("For casting or streaming team matches. In a custom room, the host can give each team a fixed colour that shows on the legends, scoreboard, name tags, KO effects and stage select. Leave it off for normal play.")),
+        new("-showversion", Localization.Text("Show version"), Localization.Text("The game's version at the bottom left of the menus.")),
+        new("-steamdeck", Localization.Text("Steam Deck mode"), Localization.Text("The Steam Deck layout and settings.")),
     ];
 
     public AppState State => state;
@@ -70,7 +70,7 @@ public sealed class GameSettings(AppState state)
 
     public string? SetEngine(EngineOptions options)
     {
-        if (EngineFile is not { } file) return "Excalibur isn't installed for this game yet.";
+        if (EngineFile is not { } file) return Localization.Text("Excalibur isn't installed for this game yet.");
         var current = JsonFiles.Read(file, out var problem);
         if (problem != null && problem != JsonFiles.Missing) return "engine.json is " + problem;
         try
@@ -154,7 +154,7 @@ public sealed class GameSettings(AppState state)
     static readonly Lazy<IReadOnlyList<ServerEntry>> Regions = new(() =>
     {
         using var catalog = typeof(GameSettings).Assembly.GetManifestResourceStream("Excalibur.Regions")
-            ?? throw new InvalidOperationException("The Excalibur region catalog is missing.");
+            ?? throw new InvalidOperationException(Localization.Text("The Excalibur region catalog is missing."));
         return ReadServers(JsonNode.Parse(catalog), managed: true);
     });
 
@@ -181,7 +181,7 @@ public sealed class GameSettings(AppState state)
     {
         if (UseServer(region.Host, region.Port) is { } reason)
             throw new InvalidOperationException(reason);
-        var file = ServerFile ?? throw new InvalidOperationException("The game configuration is unavailable.");
+        var file = ServerFile ?? throw new InvalidOperationException(Localization.Text("The game configuration is unavailable."));
         var cfg = JsonFiles.Read(file) as JsonObject ?? throw new InvalidOperationException("The game configuration is unavailable.");
         cfg["token"] = ticket;
         cfg.Remove("next_region");
@@ -221,7 +221,7 @@ public sealed class GameSettings(AppState state)
     {
         if (ServerFile is not { } file || JsonFiles.Read(file)?["main"] is not JsonObject o) return null;
         if (o["host"] is not JsonValue h || !h.TryGetValue<string>(out var host) || host.Length == 0) return null;
-        return new ServerEntry("Main server", host, Whole(o["port"]) ?? DefaultPort);
+        return new ServerEntry(Localization.Text("Main server"), host, Whole(o["port"]) ?? DefaultPort);
     }
 
     public static (string Host, int Port)? ParseAddress(string text)
@@ -246,7 +246,7 @@ public sealed class GameSettings(AppState state)
         if (ParseAddress(address) is not { } parsed) return "type an address like example.com or example.com:7910";
         var (host, port) = parsed;
         if (Refuse(host, port) is { } why) return "Refused: " + why;
-        if (Servers().Any(s => s.Same(host, port))) return "That server is already in the list.";
+        if (Servers().Any(s => s.Same(host, port))) return Localization.Text("That server is already in the list.");
         var list = Mods()["servers"] is JsonArray a ? (JsonArray)a.DeepClone() : new JsonArray();
         list.Add(new JsonObject { ["name"] = name.Trim().Length > 0 ? name.Trim() : host, ["host"] = host, ["port"] = port });
         return Change(new JsonObject { ["servers"] = list }) == null ? "Start the game once first." : null;
@@ -268,9 +268,9 @@ public sealed class GameSettings(AppState state)
 
     public string? UseServer(string host, int port)
     {
-        if (state.GameRunning) return "Close Brawlhalla first. It keeps its own copy of the server setting.";
+        if (state.GameRunning) return Localization.Text("Close Brawlhalla first. It keeps its own copy of the server setting.");
         if (Refuse(host, port) is { } why) return "Refused: " + why;
-        if (ServerFile is not { } file) return "Start the game once first.";
+        if (ServerFile is not { } file) return Localization.Text("Start the game once first.");
         var read = JsonFiles.Read(file, out var problem);
         if (problem != null && problem != JsonFiles.Missing) return ServerFileName + " is " + problem;
         var cfg = read as JsonObject ?? new JsonObject();
@@ -318,7 +318,7 @@ public sealed class GameSettings(AppState state)
 
     public (int Removed, string? Problem) ClearShaderCache()
     {
-        if (state.GameRunning) return (0, "Close Brawlhalla first.");
+        if (state.GameRunning) return (0, Localization.Text("Close Brawlhalla first."));
         var removed = 0;
         foreach (var file in ShaderCaches())
         {

@@ -12,7 +12,7 @@ public sealed class ModsPage : UserControl
 {
     static readonly (string Label, string Icon, Func<ModInfo, bool> Keep)[] Filters =
     [
-        ("All", Look.Folder, _ => true),
+        (Localization.Text("All"), Look.Folder, _ => true),
         ("Gameplay", Look.Wrench, m => m.Gameplay),
         ("Visual", Look.Eye, m => !m.Gameplay && m.Problem == null),
         ("Problems", Look.Close, m => m.State == ModState.Skipped || m.Problem != null || m.Conflicts.Count > 0),
@@ -50,16 +50,16 @@ public sealed class ModsPage : UserControl
         var head = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"),
-            Children = { new TextBlock { Text = "Mods", FontSize = 30, FontWeight = FontWeight.Bold, Foreground = Look.Brush(Look.Text) } },
+            Children = { new TextBlock { Text = Localization.Text("Mods"), FontSize = 30, FontWeight = FontWeight.Bold, Foreground = Look.Brush(Look.Text) } },
         };
         var tools = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 8,
             Children =
             {
-                Look.Secondary("Import .bmod", Look.Plus, () => _ = PickBmods()),
-                Look.Secondary("Refresh", Look.Refresh, Reload),
-                Look.Secondary("Open folder", Look.Folder, () => Ui.Open(library.Folder, create: true, missing: "Brawlhalla wasn't found. Pick the game's folder in Settings.")),
+                Look.Secondary(Localization.Text("Import .bmod"), Look.Plus, () => _ = PickBmods()),
+                Look.Secondary(Localization.Text("Refresh"), Look.Refresh, Reload),
+                Look.Secondary(Localization.Text("Open folder"), Look.Folder, () => Ui.Open(library.Folder, create: true, missing: Localization.Text("Brawlhalla wasn't found. Pick the game's folder in Settings."))),
             },
         };
         count.Margin = new Thickness(14, 6, 0, 0);
@@ -77,12 +77,12 @@ public sealed class ModsPage : UserControl
             filterButtons.Add(b);
             bar.Children.Add(b);
         }
-        mapArtButton = Look.Nav("Map art", Look.Monitor, ShowMapArt);
+        mapArtButton = Look.Nav(Localization.Text("Map art"), Look.Monitor, ShowMapArt);
         mapArtButton.HorizontalAlignment = HorizontalAlignment.Left;
         mapArtButton.Padding = new Thickness(12, 7);
         mapArtButton.Margin = new Thickness(12, 0, 0, 0);
         bar.Children.Add(mapArtButton);
-        asideButton = Look.Nav("Set aside", Look.Trash, ShowAside);
+        asideButton = Look.Nav(Localization.Text("Set aside"), Look.Trash, ShowAside);
         asideButton.HorizontalAlignment = HorizontalAlignment.Left;
         asideButton.Padding = new Thickness(12, 7);
         bar.Children.Add(asideButton);
@@ -94,7 +94,7 @@ public sealed class ModsPage : UserControl
             Children = { new Panel { Children = { list, empty } }, new ScrollViewer { Content = detail } },
         };
         Grid.SetColumn(body.Children[1], 1);
-        convertNow = Look.Secondary("Convert now", Look.Refresh, () => _ = ConvertWaitingAsync());
+        convertNow = Look.Secondary(Localization.Text("Convert now"), Look.Refresh, () => _ = ConvertWaitingAsync());
         convertNow.VerticalAlignment = VerticalAlignment.Center;
         convertNow.Margin = new Thickness(12, 0, 0, 0);
         DockPanel.SetDock(convertNow, Dock.Right);
@@ -115,8 +115,8 @@ public sealed class ModsPage : UserControl
         var keep = (list.SelectedItem as ModInfo)?.Folder;
         all = library.Load();
         var bmods = library.PendingBmods();
-        pending.Text = bmods.Count == 0 ? "" : (bmods.Count == 1 ? "1 .bmod waits" : $"{bmods.Count} .bmod files wait") +
-            " for Brawlhalla to convert at its next start: " + string.Join(", ", bmods.Select(b => Path.GetFileName(b)));
+        pending.Text = bmods.Count == 0 ? "" : (bmods.Count == 1 ? Localization.Text("1 .bmod waits") : Localization.Format($"{bmods.Count} .bmod files wait")) +
+            Localization.Text(" for Brawlhalla to convert at its next start: ") + string.Join(", ", bmods.Select(b => Path.GetFileName(b)));
         pending.IsVisible = bmods.Count > 0;
         convertNow.IsVisible = bmods.Count > 0;
         Apply(keep);
@@ -134,11 +134,11 @@ public sealed class ModsPage : UserControl
     Control MapArtView()
     {
         var stack = new StackPanel { Spacing = 8 };
-        stack.Children.Add(Dim("Pick the art each map uses from the map art packs that are on. " +
-            "Shuffle picks one pack each match, and Mass random mixes their pieces."));
+        stack.Children.Add(Dim(Localization.Text("Pick the art each map uses from the map art packs that are on. ") +
+            Localization.Text("Shuffle picks one pack each match, and Mass random mixes their pieces.")));
         if (mapArtNote != null) stack.Children.Add(new TextBlock { Text = mapArtNote, FontSize = 12.5, Foreground = Look.Brush(Look.Accent), TextWrapping = TextWrapping.Wrap });
         var maps = library.MapArt(all);
-        if (maps.Count == 0) stack.Children.Add(new TextBlock { Text = "No map art packs are on.", FontSize = 14, Foreground = Look.Brush(Look.Dim), Margin = new Thickness(4, 12) });
+        if (maps.Count == 0) stack.Children.Add(new TextBlock { Text = Localization.Text("No map art packs are on."), FontSize = 14, Foreground = Look.Brush(Look.Dim), Margin = new Thickness(4, 12) });
         foreach (var m in maps)
         {
             var values = new List<string> { "default" };
@@ -149,7 +149,7 @@ public sealed class ModsPage : UserControl
             {
                 if (box.SelectedIndex < 0 || values[box.SelectedIndex] == m.Choice) return;
                 var queued = library.SetMapArt(m.Level, values[box.SelectedIndex]);
-                mapArtNote = queued == false ? $"{m.Name} is saved for later. It's written when Brawlhalla closes." : $"{m.Name}: {box.SelectedItem}.";
+                mapArtNote = queued == false ? Localization.Format($"{m.Name} is saved for later. It's written when Brawlhalla closes.") : $"{m.Name}: {box.SelectedItem}.";
                 main.Content = MapArtView();
             };
             var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8 };
@@ -191,7 +191,7 @@ public sealed class ModsPage : UserControl
         var waiting = library.PendingBmods();
         if (waiting.Count == 0) return;
         convertNow.IsEnabled = false;
-        pending.Text = "Converting " + (waiting.Count == 1 ? Path.GetFileName(waiting[0]) : waiting.Count + " .bmod files") + "...";
+        pending.Text = Localization.Text("Converting ") + (waiting.Count == 1 ? Path.GetFileName(waiting[0]) : waiting.Count + Localization.Text(" .bmod files")) + "...";
         var (said, ids) = await Task.Run(() => Summarize(waiting.Select(library.ConvertWaiting).ToList()));
         foreach (var id in ids) library.SwitchOn(id);
         convertNow.IsEnabled = true;
@@ -225,7 +225,7 @@ public sealed class ModsPage : UserControl
         }
         var parts = new List<string>();
         if (made.Count > 0) parts.Add(string.Join(" ", made));
-        if (waiting > 0) parts.Add($"Imported {waiting}. Brawlhalla converts {(waiting == 1 ? "it" : "them")} into mods at its next start.");
+        if (waiting > 0) parts.Add(Localization.Format($"Imported {waiting}. Brawlhalla converts {(waiting == 1 ? "it" : "them")} into mods at its next start."));
         parts.AddRange(problems);
         return (string.Join(" ", parts), ids);
     }
@@ -235,12 +235,12 @@ public sealed class ModsPage : UserControl
         if (TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage) return;
         var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Import .bmod mods", AllowMultiple = true,
+            Title = Localization.Text("Import .bmod mods"), AllowMultiple = true,
             FileTypeFilter = [new FilePickerFileType("Brawlhalla mods") { Patterns = ["*.bmod"] }],
         });
         var paths = files.Select(f => f.TryGetLocalPath()).OfType<string>().ToList();
         if (paths.Count == 0) return;
-        pending.Text = "Converting " + (paths.Count == 1 ? Path.GetFileName(paths[0]) : paths.Count + " .bmod files") + "...";
+        pending.Text = Localization.Text("Converting ") + (paths.Count == 1 ? Path.GetFileName(paths[0]) : paths.Count + Localization.Text(" .bmod files")) + "...";
         pending.IsVisible = true;
         var (said, ids) = await Task.Run(() => ConvertFiles(paths));
         foreach (var id in ids) library.SwitchOn(id);
@@ -268,11 +268,11 @@ public sealed class ModsPage : UserControl
     Control AsideView()
     {
         var stack = new StackPanel { Spacing = 8 };
-        stack.Children.Add(Dim("Mods you removed in the game, or that a newer download replaced, are kept here. " +
-            "Restore puts one back and sets aside whatever was in its place."));
+        stack.Children.Add(Dim(Localization.Text("Mods you removed in the game, or that a newer download replaced, are kept here. ") +
+            Localization.Text("Restore puts one back and sets aside whatever was in its place.")));
         if (asideNote != null) stack.Children.Add(new TextBlock { Text = asideNote, FontSize = 12.5, Foreground = Look.Brush(Look.Accent), TextWrapping = TextWrapping.Wrap });
         var items = library.Aside();
-        if (items.Count == 0) stack.Children.Add(new TextBlock { Text = "Nothing set aside.", FontSize = 14, Foreground = Look.Brush(Look.Dim), Margin = new Thickness(4, 12) });
+        if (items.Count == 0) stack.Children.Add(new TextBlock { Text = Localization.Text("Nothing set aside."), FontSize = 14, Foreground = Look.Brush(Look.Dim), Margin = new Thickness(4, 12) });
         foreach (var a in items)
         {
             var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), ColumnSpacing = 8 };
@@ -284,21 +284,21 @@ public sealed class ModsPage : UserControl
                     Dim((a.Kind == "removed" ? "Removed " : "Replaced ") + a.When.ToString("d MMM yyyy, HH:mm") + " · folder " + a.Folder),
                 },
             });
-            var restore = Look.Secondary("Restore", Look.Refresh, () =>
+            var restore = Look.Secondary(Localization.Text("Restore"), Look.Refresh, () =>
             {
-                asideNote = library.Restore(a) ?? $"{a.Name} is back in the mods folder. Brawlhalla loads it at its next start.";
+                asideNote = library.Restore(a) ?? Localization.Format($"{a.Name} is back in the mods folder. Brawlhalla loads it at its next start.");
                 Reload();
                 main.Content = AsideView();
             });
             restore.IsEnabled = !state.GameRunning;
-            var show = Look.Secondary("Show folder", Look.Folder, () => Ui.Open(a.Path));
+            var show = Look.Secondary(Localization.Text("Show folder"), Look.Folder, () => Ui.Open(a.Path));
             Grid.SetColumn(restore, 1);
             Grid.SetColumn(show, 2);
             row.Children.Add(restore);
             row.Children.Add(show);
             stack.Children.Add(new Border { Background = Look.Brush(Look.Panel), CornerRadius = new CornerRadius(12), Padding = new Thickness(14, 10), Child = row });
         }
-        if (state.GameRunning && items.Count > 0) stack.Children.Add(Dim("Close Brawlhalla to restore mods."));
+        if (state.GameRunning && items.Count > 0) stack.Children.Add(Dim(Localization.Text("Close Brawlhalla to restore mods.")));
         return new ScrollViewer { Content = stack };
     }
 
@@ -311,10 +311,10 @@ public sealed class ModsPage : UserControl
         var shown = all.Where(Filters[filter].Keep).ToList();
         list.ItemsSource = shown;
         var on = all.Count(m => m.State == ModState.Loaded);
-        count.Text = all.Count == 0 ? "" : $"{all.Count} mod{(all.Count == 1 ? "" : "s")}, {on} loaded";
-        empty.Text = library.Folder == null ? "Excalibur isn't installed yet. Install it from Home first."
-            : all.Count == 0 ? "No mods yet. Press Open folder and put a mod's folder, with its mod.json, in there."
-            : shown.Count == 0 ? "No mod fits this filter." : "";
+        count.Text = all.Count == 0 ? "" : Localization.Format($"{all.Count} mod{(all.Count == 1 ? "" : "s")}, {on} loaded");
+        empty.Text = library.Folder == null ? Localization.Text("Excalibur isn't installed yet. Install it from Home first.")
+            : all.Count == 0 ? Localization.Text("No mods yet. Press Open folder and put a mod's folder, with its mod.json, in there.")
+            : shown.Count == 0 ? Localization.Text("No mod fits this filter.") : "";
         empty.IsVisible = shown.Count == 0;
         list.SelectedItem = shown.FirstOrDefault(m => m.Folder == keep) ?? shown.FirstOrDefault();
         if (list.SelectedItem == null) ShowDetail(null);
@@ -331,7 +331,7 @@ public sealed class ModsPage : UserControl
         };
         var kind = new TextBlock
         {
-            Text = m.IsPack ? (m.RoomsRequired ? "Modpack · rooms" : "Modpack") : m.Problem != null ? "" : m.Gameplay ? "Gameplay" : "Visual",
+            Text = m.IsPack ? (m.RoomsRequired ? Localization.Text("Modpack · rooms") : Localization.Text("Modpack")) : m.Problem != null ? "" : m.Gameplay ? Localization.Text("Gameplay") : Localization.Text("Visual"),
             FontSize = 11.5, Foreground = Look.Brush(Look.Dim), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0),
         };
         var parts = new[]
@@ -368,11 +368,11 @@ public sealed class ModsPage : UserControl
 
     static (string, Color) Chip(ModInfo m) => m.State switch
     {
-        ModState.Loaded when m.Off => ("Off at next start", Warn),
+        ModState.Loaded when m.Off => (Localization.Text("Off at next start"), Warn),
         ModState.Loaded => ("Loaded", Look.Good),
-        ModState.Off when !m.Off && m.StateText.Contains("switched off") => ("On at next start", Look.Accent),
+        ModState.Off when !m.Off && m.StateText.Contains("switched off") => (Localization.Text("On at next start"), Look.Accent),
         ModState.Off => ("Off", Look.Dim),
-        ModState.Skipped => ("Not loaded", Bad),
+        ModState.Skipped => (Localization.Text("Not loaded"), Bad),
         _ => (m.Off ? "Off" : "New", Look.Accent),
     };
 
@@ -418,7 +418,7 @@ public sealed class ModsPage : UserControl
     {
         if (m == null)
         {
-            detail.Child = new TextBlock { Text = "Pick a mod.", FontSize = 13, Foreground = Look.Brush(Look.Dim) };
+            detail.Child = new TextBlock { Text = Localization.Text("Pick a mod."), FontSize = 13, Foreground = Look.Brush(Look.Dim) };
             return;
         }
         var stack = new StackPanel { Spacing = 8 };
@@ -437,76 +437,76 @@ public sealed class ModsPage : UserControl
             }
         }
         stack.Children.Add(new TextBlock { Text = m.Name, FontSize = 20, FontWeight = FontWeight.Bold, Foreground = Look.Brush(Look.Text), TextWrapping = TextWrapping.Wrap });
-        stack.Children.Add(Dim(string.Join(" · ", new[] { m.Version.Length > 0 ? "Version " + m.Version : "", m.Author.Length > 0 ? "by " + m.Author : "",
-            m.IsPack ? $"Modpack of {m.Members!.Count} mod{(m.Members.Count == 1 ? "" : "s")}" : m.Problem != null ? "" : m.Gameplay ? "Gameplay mod" : "Visual mod" }
+        stack.Children.Add(Dim(string.Join(" · ", new[] { m.Version.Length > 0 ? Localization.Text("Version ") + m.Version : "", m.Author.Length > 0 ? "by " + m.Author : "",
+            m.IsPack ? Localization.Format($"Modpack of {m.Members!.Count} mod{(m.Members.Count == 1 ? "" : "s")}") : m.Problem != null ? "" : m.Gameplay ? Localization.Text("Gameplay mod") : Localization.Text("Visual mod") }
             .Where(s => s.Length > 0))));
         if (m.Description.Length > 0) stack.Children.Add(new TextBlock { Text = m.Description, FontSize = 13, Foreground = Look.Brush(Look.Text), TextWrapping = TextWrapping.Wrap });
         var (chip, color) = Chip(m);
         stack.Children.Add(new TextBlock { Text = Status(m, chip), FontSize = 13, Foreground = new SolidColorBrush(color), TextWrapping = TextWrapping.Wrap });
-        if (m.Problem != null) stack.Children.Add(Dim("Its mod.json: " + m.Problem));
-        if (m.ChangedSinceReport) stack.Children.Add(Dim("Its mod.json changed since the game last started. The game reads it at its next start."));
+        if (m.Problem != null) stack.Children.Add(Dim(Localization.Text("Its mod.json: ") + m.Problem));
+        if (m.ChangedSinceReport) stack.Children.Add(Dim(Localization.Text("Its mod.json changed since the game last started. The game reads it at its next start.")));
         if (m.RoomsRequired)
-            stack.Children.Add(Dim((m.IsPack ? "Required in rooms. Everyone in an online room needs this pack at the same version. " :
-                "Its pack is required in rooms. Everyone in an online room needs that pack. ") + "It counts as a gameplay mod, so queues don't take it."));
-        else if (m.Gameplay) stack.Children.Add(Dim("Gameplay mods change matches. Online, everyone in a room needs the same ones."));
+            stack.Children.Add(Dim((m.IsPack ? Localization.Text("Required in rooms. Everyone in an online room needs this pack at the same version. ") :
+                Localization.Text("Its pack is required in rooms. Everyone in an online room needs that pack. ")) + Localization.Text("It counts as a gameplay mod, so queues don't take it.")));
+        else if (m.Gameplay) stack.Children.Add(Dim(Localization.Text("Gameplay mods change matches. Online, everyone in a room needs the same ones.")));
         if (m.IsPack)
         {
-            stack.Children.Add(Section("MODS IN THIS PACK, IN LOAD ORDER"));
+            stack.Children.Add(Section(Localization.Text("MODS IN THIS PACK, IN LOAD ORDER")));
             var n = 0;
             foreach (var name in m.Members!)
             {
                 n++;
                 if (all.FirstOrDefault(x => x.Folder == m.Folder + "/" + name) is { } member) stack.Children.Add(MemberLine(n, member));
             }
-            stack.Children.Add(Dim("A later mod wins where two change the same thing. " + (m.RoomsRequired ? "" :
-                "The pack isn't required in rooms, so only the gameplay mods in it have to match.")));
-            if (m.LoadOrder != null) stack.Children.Add(Dim("The game loaded: " + m.LoadOrder + "."));
+            stack.Children.Add(Dim(Localization.Text("A later mod wins where two change the same thing. ") + (m.RoomsRequired ? "" :
+                Localization.Text("The pack isn't required in rooms, so only the gameplay mods in it have to match."))));
+            if (m.LoadOrder != null) stack.Children.Add(Dim(Localization.Text("The game loaded: ") + m.LoadOrder + "."));
         }
         if (m.InPack != null && all.FirstOrDefault(x => x.IsPack && x.Id == m.InPack && m.Folder.StartsWith(x.Folder + "/")) is { } pack)
         {
             var at = pack.Members!.ToList().IndexOf(m.Folder[(pack.Folder.Length + 1)..]) + 1;
-            stack.Children.Add(Section("IN A MODPACK"));
-            stack.Children.Add(Dim($"Part of {pack.Name}, number {at} of {pack.Members!.Count} in its load order. " +
-                (pack.Off ? "The pack is switched off, so this mod is off too. Switch the pack on first." : "Switching the pack off switches this mod off too.")));
-            var open = Look.Link("Show the pack", Look.Left, () => Select(pack.Folder));
+            stack.Children.Add(Section(Localization.Text("IN A MODPACK")));
+            stack.Children.Add(Dim(Localization.Format($"Part of {pack.Name}, number {at} of {pack.Members!.Count} in its load order. ") +
+                (pack.Off ? Localization.Text("The pack is switched off, so this mod is off too. Switch the pack on first.") : Localization.Text("Switching the pack off switches this mod off too."))));
+            var open = Look.Link(Localization.Text("Show the pack"), Look.Left, () => Select(pack.Folder));
             open.HorizontalAlignment = HorizontalAlignment.Left;
             stack.Children.Add(open);
         }
         if (m.Requires.Count > 0)
         {
-            stack.Children.Add(Section("REQUIRES"));
+            stack.Children.Add(Section(Localization.Text("REQUIRES")));
             foreach (var r in m.Requires)
             {
                 var have = all.FirstOrDefault(x => x.Id == r);
-                stack.Children.Add(Dim(r + (have == null ? ": missing" : have.Disabled ? ": switched off" : "")));
+                stack.Children.Add(Dim(r + (have == null ? ": missing" : have.Disabled ? Localization.Text(": switched off") : "")));
             }
         }
         var needed = all.Where(x => x.Requires.Contains(m.Id ?? "\0")).Select(x => x.Name).ToList();
-        if (needed.Count > 0) stack.Children.Add(Dim("Needed by " + string.Join(", ", needed) + (m.Off ? "" : ". Switching this off switches them off too.")));
+        if (needed.Count > 0) stack.Children.Add(Dim(Localization.Text("Needed by ") + string.Join(", ", needed) + (m.Off ? "" : Localization.Text(". Switching this off switches them off too."))));
         if (m.Conflicts.Count > 0)
         {
-            stack.Children.Add(Section("OVERRIDES OTHER MODS"));
+            stack.Children.Add(Section(Localization.Text("OVERRIDES OTHER MODS")));
             foreach (var c in m.Conflicts.Take(8)) stack.Children.Add(Dim(c));
-            if (m.Conflicts.Count > 8) stack.Children.Add(Dim($"and {m.Conflicts.Count - 8} more"));
+            if (m.Conflicts.Count > 8) stack.Children.Add(Dim(Localization.Format($"and {m.Conflicts.Count - 8} more")));
         }
         if (m.Identity != null) stack.Children.Add(Dim("Identity " + m.Identity));
         var buttons = new WrapPanel { ItemSpacing = 8, LineSpacing = 8 };
         if (m.Id != null && !m.PackOff)
         {
-            buttons.Children.Add(Look.Secondary((m.Disabled ? "Switch on" : "Switch off") + (m.IsPack ? " the pack" : ""), m.Disabled ? Look.Check : Look.Stop, () =>
+            buttons.Children.Add(Look.Secondary((m.Disabled ? Localization.Text("Switch on") : Localization.Text("Switch off")) + (m.IsPack ? Localization.Text(" the pack") : ""), m.Disabled ? Look.Check : Look.Stop, () =>
             {
                 var queued = library.SetDisabled(m, !m.Disabled);
                 noteFolder = m.Folder;
                 note = queued switch
                 {
-                    null => "Excalibur isn't installed, so there is nowhere to save it.",
-                    false => "Saved for later. It's written when Brawlhalla closes and used at its next start.",
-                    _ => "Saved. Brawlhalla uses it at its next start.",
+                    null => Localization.Text("Excalibur isn't installed, so there is nowhere to save it."),
+                    false => Localization.Text("Saved for later. It's written when Brawlhalla closes and used at its next start."),
+                    _ => Localization.Text("Saved. Brawlhalla uses it at its next start."),
                 };
                 Reload();
             }));
         }
-        buttons.Children.Add(Look.Secondary("Show folder", Look.Folder, () => Ui.Open(m.Path)));
+        buttons.Children.Add(Look.Secondary(Localization.Text("Show folder"), Look.Folder, () => Ui.Open(m.Path)));
         stack.Children.Add(buttons);
         if (noteFolder != m.Folder) note = null;
         if (note != null) stack.Children.Add(Dim(note));
@@ -515,9 +515,9 @@ public sealed class ModsPage : UserControl
 
     static string Status(ModInfo m, string chip) => m.State switch
     {
-        ModState.Loaded when m.Off => "Off at next start. The game has it loaded now.",
-        ModState.Loaded => "Loaded by the game",
-        ModState.Off when chip == "On at next start" => "On at next start. The game has it off now.",
+        ModState.Loaded when m.Off => Localization.Text("Off at next start. The game has it loaded now."),
+        ModState.Loaded => Localization.Text("Loaded by the game"),
+        ModState.Off when chip == "On at next start" => Localization.Text("On at next start. The game has it off now."),
         ModState.Off => "Off: " + m.StateText.Replace("off: ", ""),
         ModState.Skipped => "Not loaded: " + m.StateText.Replace("not loaded: ", ""),
         _ => m.Off ? "Off: " + m.StateText : "New: " + m.StateText,

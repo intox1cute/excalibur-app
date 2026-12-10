@@ -26,6 +26,24 @@ public sealed class LauncherAccess(Uri endpoint)
     }
     string FileName => Path.Combine(ExcaliburFolders.Studio, "access-session-" +
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(endpoint.AbsoluteUri)))[..16] + SessionProfile + ".txt");
+    static readonly Lazy<string> Device = new(() =>
+    {
+        string? machine;
+        if (OperatingSystem.IsWindows())
+            machine = Microsoft.Win32.Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography", "MachineGuid", null) as string;
+        else if (OperatingSystem.IsLinux())
+            machine = File.ReadAllText("/etc/machine-id").Trim();
+        else if (OperatingSystem.IsMacOS())
+        {
+            using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("/usr/sbin/ioreg", "-rd1 -c IOPlatformExpertDevice")
+            { RedirectStandardOutput = true, UseShellExecute = false })!;
+            var output = process.StandardOutput.ReadToEnd();
+            machine = System.Text.RegularExpressions.Regex.Match(output, "IOPlatformUUID\"\\s*=\\s*\"([^\"]+)").Groups[1].Value;
+        }
+        else throw new PlatformNotSupportedException();
+        if (string.IsNullOrWhiteSpace(machine)) throw new InvalidOperationException("Device identifier unavailable.");
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes("Excalibur/device/v1/" + machine.Trim().ToLowerInvariant())));
+    });
     string? token;
     public string? RegionAddress { get; private set; }
     public JsonNode? Account { get; private set; }
@@ -40,6 +58,7 @@ public sealed class LauncherAccess(Uri endpoint)
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(endpoint, "/api/access/avatar"));
+            request.Headers.Add("X-Excalibur-Device", Device.Value);
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             using var reply = await Http.SendAsync(request);
             reply.EnsureSuccessStatusCode();
@@ -60,13 +79,14 @@ public sealed class LauncherAccess(Uri endpoint)
         if (string.IsNullOrEmpty(url)) return null;
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.UserInfo.Length != 0 ||
             (uri.Scheme != "https" && !(uri.Scheme == "http" && uri.IsLoopback)))
-            throw new InvalidOperationException("Excalibur access requires HTTPS or a local test server.");
+            throw new InvalidOperationException(Localization.Text("Excalibur access requires HTTPS or a local test server."));
         return new LauncherAccess(uri);
     }
 
     async Task<JsonNode?> Send(string path, Dictionary<string, string>? form = null, CancellationToken cancel = default)
     {
         using var req = new HttpRequestMessage(form == null ? HttpMethod.Get : HttpMethod.Post, new Uri(endpoint, path));
+        req.Headers.Add("X-Excalibur-Device", Device.Value);
         if (token != null) req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         if (form != null) req.Content = new FormUrlEncodedContent(form);
         using var reply = await Http.SendAsync(req, cancel);
@@ -92,16 +112,16 @@ public sealed class LauncherAccess(Uri endpoint)
 
     public void SelectRegion(ServerEntry region)
     {
-        if (!Approved) throw new InvalidOperationException("Sign in before selecting a region.");
+        if (!Approved) throw new InvalidOperationException(Localization.Text("Sign in before selecting a region."));
         File.WriteAllText(FileName + ".region", region.Address);
         RegionAddress = region.Address;
     }
 
     public async Task<string> GameTicket()
     {
-        if (!Approved) throw new InvalidOperationException("Excalibur access is required.");
+        if (!Approved) throw new InvalidOperationException(Localization.Text("Excalibur access is required."));
         var reply = await Send("/api/access/game-ticket", new());
-        return (string?)reply?["token"] ?? throw new InvalidOperationException("No game ticket returned.");
+        return (string?)reply?["token"] ?? throw new InvalidOperationException(Localization.Text("No game ticket returned."));
     }
 
     public async Task SignIn()
@@ -126,16 +146,18 @@ public sealed class LauncherAccess(Uri endpoint)
 
     public Control Players()
     {
-        if (!Admin) return new TextBlock { Text = "Administrator access required." };
+        if (!Admin) return new TextBlock { Text = Localization.Text("Administrator access required.") };
         var rows = new StackPanel { Spacing = 9 };
-        var search = new TextBox { PlaceholderText = "Search by name or Discord ID", MinWidth = 240 };
+        var search = new TextBox { PlaceholderText = Localization.Text("Search by name or Discord ID"), MinWidth = 240 };
         var status = new TextBlock { Foreground = Look.Brush(Look.Dim) };
         var tabs = new TabControl();
         JsonArray entries = [];
         bool busy = false;
-        string[] titles = ["Requests", "Active players", "Blacklist"];
+        string[] titles = [Localization.Text("Requests"), Localization.Text("Active players"), Localization.Text("Blacklist")];
         string[] labels = ["pending", "approved"];
         static string Text(JsonNode? value) => (string?)value ?? "";
+        static string Capitalize(string value) => value.Length == 0 ? "" :
+            Localization.Text(char.ToUpperInvariant(value[0]) + value[1..]);
         bool InTab(JsonObject item, int tab) => tab == 2
             ? Text(item["status"]) is "banned" or "rejected" : Text(item["status"]) == labels[tab];
 
@@ -155,6 +177,8 @@ public sealed class LauncherAccess(Uri endpoint)
                 if (!new[] { game, discord, id }.Any(n => n.Contains(filter, StringComparison.OrdinalIgnoreCase))) continue;
                 var role = Text(person["role"]);
                 var state = Text(person["status"]);
+                var stateLabel = Capitalize(state);
+                var roleLabel = role == "member" ? Localization.Text("Player") : Capitalize(role);
                 var at = DateTimeOffset.FromUnixTimeSeconds((long?)person["requested_at"] ?? 0).ToLocalTime();
                 var blocks = new StackPanel
                 {
@@ -163,7 +187,7 @@ public sealed class LauncherAccess(Uri endpoint)
                     {
                         new TextBlock { Text = game.Length == 0 ? discord : $"{game} ({discord})",
                             FontSize = 16, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis },
-                        new TextBlock { Text = $"{state} Â· {role} Â· Requested {at:g}", Foreground = Look.Brush(Look.Dim), FontSize = 12 },
+                        new TextBlock { Text = Localization.Format($"{stateLabel} · {roleLabel} · Requested {at:g}"), Foreground = Look.Brush(Look.Dim), FontSize = 12 },
                     }
                 };
                 var buttons = new WrapPanel { ItemSpacing = 6, LineSpacing = 6, VerticalAlignment = VerticalAlignment.Center };
@@ -171,10 +195,10 @@ public sealed class LauncherAccess(Uri endpoint)
                 {
                     var actions = state switch
                     {
-                        "pending" => new[] { ("Approve", "approve"), ("Decline", "reject") },
-                        "approved" when Owner => new[] { ("Ban", "ban"), role == "admin" ? ("Remove admin", "demote") : ("Make admin", "promote") },
-                        "approved" => new[] { ("Ban", "ban") },
-                        _ => new[] { ("Approve", "approve"), ("Reopen", "reopen") }
+                        "pending" => new[] { (Localization.Text("Approve"), "approve"), (Localization.Text("Decline"), "reject") },
+                        "approved" when Owner => new[] { (Localization.Text("Ban"), "ban"), role == "admin" ? (Localization.Text("Remove admin"), "demote") : (Localization.Text("Make admin"), "promote") },
+                        "approved" => new[] { (Localization.Text("Ban"), "ban") },
+                        _ => new[] { (Localization.Text("Approve"), "approve"), (Localization.Text("Reopen"), "reopen") }
                     };
                     foreach (var (label, action) in actions)
                         buttons.Children.Add(Look.Secondary(label, action is "ban" or "reject" ? Look.Close : Look.Check,
@@ -186,7 +210,7 @@ public sealed class LauncherAccess(Uri endpoint)
                     CornerRadius = new CornerRadius(10), Child = line });
             }
             if (rows.Children.Count == 0)
-                rows.Children.Add(new TextBlock { Text = filter.Length == 0 ? "No players in this list." : "No matches.", Foreground = Look.Brush(Look.Dim) });
+                rows.Children.Add(new TextBlock { Text = filter.Length == 0 ? Localization.Text("No players in this list.") : Localization.Text("No matches."), Foreground = Look.Brush(Look.Dim) });
         }
 
         async Task Load()
@@ -207,7 +231,7 @@ public sealed class LauncherAccess(Uri endpoint)
                 await Load();
                 status.Text = "";
             }
-            catch (Exception) { status.Text = "Couldn't update the player list. Try Refresh."; }
+            catch (Exception) { status.Text = Localization.Text("Couldn't update the player list. Try Refresh."); }
             finally { rows.IsEnabled = true; busy = false; }
         }
 
@@ -216,9 +240,9 @@ public sealed class LauncherAccess(Uri endpoint)
         tabs.SelectionChanged += (_, _) => Render();
         search.TextChanged += (_, _) => Render();
         var tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12,
-            Children = { search, Look.Secondary("Refresh", Look.Refresh, () => _ = Change()) } };
+            Children = { search, Look.Secondary(Localization.Text("Refresh"), Look.Refresh, () => _ = Change()) } };
         var top = new StackPanel { Spacing = 12,
-            Children = { new TextBlock { Text = "Players", FontSize = 30, FontWeight = FontWeight.Bold }, tools, tabs, status } };
+            Children = { new TextBlock { Text = Localization.Text("Players"), FontSize = 30, FontWeight = FontWeight.Bold }, tools, tabs, status } };
         DockPanel.SetDock(top, Dock.Top);
         var page = new DockPanel { Children = { top, new ScrollViewer { Content = rows } } };
         _ = Change();

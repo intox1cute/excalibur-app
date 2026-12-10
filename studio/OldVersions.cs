@@ -58,7 +58,7 @@ public static partial class OldVersions
     {
         var index = Path.Combine(Root, "index.json");
         if (File.Exists(index) && DateTime.UtcNow - File.GetLastWriteTimeUtc(index) < PackAge) return null;
-        if (PackUrl is not { } url) return File.Exists(index) ? null : "This build of the app doesn't know where to get the replay pack.";
+        if (PackUrl is not { } url) return File.Exists(index) ? null : Localization.Text("This build of the app doesn't know where to get the replay pack.");
         var zip = Path.Combine(Path.GetTempPath(), "ExcaliburStudio", "replay-pack.zip");
         try
         {
@@ -81,7 +81,7 @@ public static partial class OldVersions
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException or UnauthorizedAccessException or InvalidDataException)
         {
             if (File.Exists(index)) return null;
-            return "Couldn't get the list of old versions. " + e.Message;
+            return Localization.Text("Couldn't get the list of old versions. ") + e.Message;
         }
         finally
         {
@@ -95,16 +95,16 @@ public static partial class OldVersions
         var zip = Path.Combine(Tools, "DepotDownloader.zip");
         try
         {
-            report.Stage("Getting Steam's downloader", 0);
+            report.Stage(Localization.Text("Getting Steam's downloader"), 0);
             await Releases.DownloadAsync(new Asset("DepotDownloader-windows-x64.zip", DdUrl, DdSize, DdSha), zip,
-                new Progress<double>(p => report.Stage("Getting Steam's downloader", p * 0.05)), cancel);
+                new Progress<double>(p => report.Stage(Localization.Text("Getting Steam's downloader"), p * 0.05)), cancel);
             ZipFile.ExtractToDirectory(zip, Tools, true);
             File.Delete(zip);
-            return File.Exists(DepotDownloader) ? null : "Steam's downloader didn't unpack.";
+            return File.Exists(DepotDownloader) ? null : Localization.Text("Steam's downloader didn't unpack.");
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException or UnauthorizedAccessException or InvalidDataException)
         {
-            return "Couldn't get Steam's downloader. " + e.Message;
+            return Localization.Text("Couldn't get Steam's downloader. ") + e.Message;
         }
     }
 
@@ -127,16 +127,16 @@ public static partial class OldVersions
 
     public static async Task<string?> GetAsync(OldVersion v, IOldVersionReport report, CancellationToken cancel = default)
     {
-        if (!await busy.WaitAsync(0, cancel)) return "Another old version is being set up. Try again when it's done.";
+        if (!await busy.WaitAsync(0, cancel)) return Localization.Text("Another old version is being set up. Try again when it's done.");
         try
         {
             if (await EnsurePackAsync(cancel) is { } packWhy) return packWhy;
             if (await EnsureDepotDownloaderAsync(report, cancel) is { } ddWhy) return ddWhy;
             if (EngineKit.Downloaded is not { } kit || !File.Exists(Path.Combine(kit, "python", "python.exe")))
-                return "Install Excalibur first. Its tools make the old version's copy.";
+                return Localization.Text("Install Excalibur first. Its tools make the old version's copy.");
             var game = Path.Combine(ReplayHarness.Root, "games", v.Tag);
             if (await DownloadAsync(v, game, report, cancel) is { } downloadWhy) return downloadWhy;
-            report.Stage("Setting up " + v.Label, 0.92);
+            report.Stage(Localization.Text("Setting up ") + v.Label, 0.92);
             return await MakeCopyAsync(v, game, kit, cancel);
         }
         finally
@@ -170,7 +170,7 @@ public static partial class OldVersions
                 start.ArgumentList.Add(a);
             if (account != null) foreach (var a in new[] { "-username", account, "-remember-password" }) start.ArgumentList.Add(a);
             else foreach (var a in new[] { "-qr", "-remember-password" }) start.ArgumentList.Add(a);
-            report.Stage(account == null ? "Sign in to Steam to download " + v.Label : "Downloading " + v.Label + " from Steam", 0.05);
+            report.Stage(account == null ? Localization.Text("Sign in to Steam to download ") + v.Label : "Downloading " + v.Label + " from Steam", 0.05);
             var last = "";
             var qr = new List<string>();
             var readingQr = false;
@@ -199,7 +199,7 @@ public static partial class OldVersions
                     if (QrCode(qr) is { } code)
                     {
                         report.Qr(code);
-                        report.Stage("Scan the code with the Steam app to sign in. You only do this once.", 0.05);
+                        report.Stage(Localization.Text("Scan the code with the Steam app to sign in. You only do this once."), 0.05);
                     }
                     if (!line.Any(char.IsAsciiLetterOrDigit)) continue;
                 }
@@ -209,7 +209,7 @@ public static partial class OldVersions
                     report.Qr(null);
                 }
                 if (line.Contains("Enter account password", StringComparison.Ordinal) || line.Contains("STEAM GUARD! Please enter", StringComparison.Ordinal)) asked = true;
-                if (line.Contains("Use the Steam Mobile App to confirm", StringComparison.Ordinal)) report.Stage("Confirm the sign-in in the Steam app", 0.05);
+                if (line.Contains("Use the Steam Mobile App to confirm", StringComparison.Ordinal)) report.Stage(Localization.Text("Confirm the sign-in in the Steam app"), 0.05);
                 if (Percent().Match(line) is { Success: true } pct && double.TryParse(pct.Groups[1].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var done))
                     report.Stage("Downloading " + v.Label + " from Steam", 0.05 + done / 100 * 0.85);
                 if (line.Trim().Length > 0) last = line.Trim();
@@ -232,9 +232,9 @@ public static partial class OldVersions
                 continue;
             }
             var why = err.Length > 0 ? err.Split('\n')[^1] : last;
-            return "Steam's download stopped. " + (why.Contains("RateLimit", StringComparison.OrdinalIgnoreCase) ? "Steam is limiting sign-ins for now. Try again in an hour." : why);
+            return Localization.Text("Steam's download stopped. ") + (why.Contains("RateLimit", StringComparison.OrdinalIgnoreCase) ? Localization.Text("Steam is limiting sign-ins for now. Try again in an hour.") : why);
         }
-        return "Steam asked for a sign-in again and it didn't finish.";
+        return Localization.Text("Steam asked for a sign-in again and it didn't finish.");
     }
 
     public static int QrSize(string firstRow)
@@ -269,7 +269,7 @@ public static partial class OldVersions
         {
             if (Directory.Exists(partial)) Directory.Delete(partial, true);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return "The old copy's folder is in use. " + e.Message; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return Localization.Text("The old copy's folder is in use. ") + e.Message; }
         var start = new ProcessStartInfo(Path.Combine(kit, "python", "python.exe"))
         {
             UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
@@ -290,7 +290,7 @@ public static partial class OldVersions
         if (p.ExitCode != 0)
         {
             var why = ((await errors) + (await output)).Trim();
-            return "Making the " + v.Label + " copy failed. " + (why.Length > 400 ? why[^400..] : why);
+            return Localization.Text("Making the ") + v.Label + " copy failed. " + (why.Length > 400 ? why[^400..] : why);
         }
         try
         {
@@ -298,7 +298,7 @@ public static partial class OldVersions
             Directory.Move(partial, target);
             return null;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return "The old copy couldn't be put in place. " + e.Message; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return Localization.Text("The old copy couldn't be put in place. ") + e.Message; }
     }
 
     public static bool KeepAll
@@ -329,7 +329,7 @@ public static partial class OldVersions
             if (await GetAsync(v, one, cancel) is { } failed)
             {
                 if (!failed.Contains("limiting sign-ins", StringComparison.Ordinal)) return v.Label + ": " + failed;
-                report.Stage("Steam is limiting sign-ins, so the next one starts in an hour", (double)i / missing.Count);
+                report.Stage(Localization.Text("Steam is limiting sign-ins, so the next one starts in an hour"), (double)i / missing.Count);
                 await Task.Delay(TimeSpan.FromHours(1), cancel);
                 i--;
             }
@@ -377,7 +377,7 @@ public static partial class OldVersions
                 stop = new CancellationTokenSource();
                 token = stop.Token;
             }
-            Text = "Starting";
+            Text = Localization.Text("Starting");
             Part = 0;
             Code = null;
             Problem = null;

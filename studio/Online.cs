@@ -44,7 +44,7 @@ public interface IServerData
 public sealed class OnlineService : IServerData, IAsyncDisposable
 {
     public const string AppName = "Excalibur Studio";
-    static readonly ReplayDownload NotConnected = new(false, [], "", [], null, "Not connected to the server.");
+    static readonly ReplayDownload NotConnected = new(false, [], "", [], null, Localization.Text("Not connected to the server."));
 
     readonly ServerAccounts accounts;
     ServerLink? link;
@@ -114,7 +114,7 @@ public sealed class OnlineService : IServerData, IAsyncDisposable
 
     public Task<JsonNode?> Stats(string query) => Client is { } c ? c.AskStatsAsync(query) : Task.FromResult<JsonNode?>(null);
     public Task<JsonNode?> Friends(string action, string who = "") => Client is { } c ? c.FriendsAsync(action, who) : Task.FromResult<JsonNode?>(null);
-    public Task<SignInLink> StartSignIn() => Client is { } c ? c.StartSignInAsync() : Task.FromResult(new SignInLink(false, "", "", "Not connected to the server."));
+    public Task<SignInLink> StartSignIn() => Client is { } c ? c.StartSignInAsync() : Task.FromResult(new SignInLink(false, "", "", Localization.Text("Not connected to the server.")));
     public Task<SignInResult?> WaitSignIn(TimeSpan timeout) => Client is { } c ? c.WaitSignInAsync(timeout) : Task.FromResult<SignInResult?>(null);
     public Task<ReplayDownload> Replay(string code) => Client is { } c ? c.DownloadReplayAsync(code) : Task.FromResult(NotConnected);
     public Task<ReplayDownload> Replay(uint room, uint seed) => Client is { } c ? c.DownloadReplayAsync(room, seed) : Task.FromResult(NotConnected);
@@ -158,7 +158,7 @@ public sealed class OnlineService : IServerData, IAsyncDisposable
     {
         problem = null;
         if (!download.Found) { problem = download.Message; return null; }
-        if (string.IsNullOrEmpty(replaysDir)) { problem = "Couldn't find the game's replay folder. Start the game once, then try again."; return null; }
+        if (string.IsNullOrEmpty(replaysDir)) { problem = Localization.Text("Couldn't find the game's replay folder. Start the game once, then try again."); return null; }
         try
         {
             Directory.CreateDirectory(replaysDir);
@@ -212,7 +212,7 @@ public sealed class OnlineService : IServerData, IAsyncDisposable
         var tier = Text(r["tier"]);
         var games = Num(r["games"]) ?? 0;
         var need = Num(r["placement"]) ?? 10;
-        if (games < need) return $"Placement {games:0}/{need:0}";
+        if (games < need) return Localization.Format($"Placement {games:0}/{need:0}");
         return (tier != null && tier != "Unranked" ? tier + " " : "") + value.ToString("0");
     }
 

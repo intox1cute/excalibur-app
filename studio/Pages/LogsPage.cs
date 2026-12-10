@@ -14,7 +14,7 @@ public sealed class LogsPage : UserControl
     readonly FileTail tail = new();
     readonly ComboBox runs = Combo(230);
     readonly ComboBox files = Combo(170);
-    readonly List<(string Name, string Dir)> runDirs = [("Last install", "")];
+    readonly List<(string Name, string Dir)> runDirs = [(Localization.Text("Last install"), "")];
     readonly string? game;
     readonly Button save;
     readonly TextBlock saved = new() { FontSize = 12, Foreground = Look.Brush(Look.Dim), Margin = new Thickness(0, 0, 0, 10), TextWrapping = Avalonia.Media.TextWrapping.Wrap, IsVisible = false };
@@ -29,21 +29,21 @@ public sealed class LogsPage : UserControl
             var engine = EngineKit.EngineDir(game);
             var official = EngineKit.Storage(game, true);
             if (Directory.Exists(official) && Directory.GetFiles(official, "bh-*.txt").Length > 0)
-                runDirs.Insert(Math.Min(2, runDirs.Count), (Mark("Official latest run", official), official));
+                runDirs.Insert(Math.Min(2, runDirs.Count), (Mark(Localization.Text("Official latest run"), official), official));
             var engineLogs = Path.Combine(engine, "logs");
-            if (Directory.Exists(engineLogs)) runDirs.Add(("Engine logs", engineLogs));
+            if (Directory.Exists(engineLogs)) runDirs.Add((Localization.Text("Engine logs"), engineLogs));
         }
         runs.ItemsSource = runDirs.Select(r => r.Name).ToList();
         runs.SelectionChanged += (_, _) => FillFiles();
         files.SelectionChanged += (_, _) => Show(true);
-        save = Look.Secondary("Save report", Look.Download, () => _ = SaveReport());
+        save = Look.Secondary(Localization.Text("Save report"), Look.Download, () => _ = SaveReport());
         save.IsVisible = game != null;
         var top = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 0, 0, 10),
-            Children = { runs, files, Look.Link("Folder", Look.Folder, () => Ui.Open(Dir ?? EngineKit.Home, create: true)), save },
+            Children = { runs, files, Look.Link(Localization.Text("Folder"), Look.Folder, () => Ui.Open(Dir ?? EngineKit.Home, create: true)), save },
         };
-        var heading = new TextBlock { Text = "Logs", FontSize = 30, FontWeight = Avalonia.Media.FontWeight.Bold, Foreground = Look.Brush(Look.Text), Margin = new Thickness(0, 0, 0, 14) };
+        var heading = new TextBlock { Text = Localization.Text("Logs"), FontSize = 30, FontWeight = Avalonia.Media.FontWeight.Bold, Foreground = Look.Brush(Look.Text), Margin = new Thickness(0, 0, 0, 14) };
         DockPanel.SetDock(heading, Dock.Top);
         DockPanel.SetDock(top, Dock.Top);
         DockPanel.SetDock(saved, Dock.Top);
@@ -60,7 +60,7 @@ public sealed class LogsPage : UserControl
         game == null ? null : EngineKit.GameDocuments(game) is { } docs && Directory.Exists(docs) ? docs : null;
 
     public static List<(string Name, string Dir)> Sessions(string docs) =>
-        DocsLayout.Runs(docs).Select(r => (Mark(r.Label == "latest run" ? "Excalibur latest run" : r.Label, r.Dir), r.Dir)).ToList();
+        DocsLayout.Runs(docs).Select(r => (Mark(r.Label == "latest run" ? Localization.Text("Excalibur latest run") : r.Label, r.Dir), r.Dir)).ToList();
 
     static string Mark(string name, string dir) => HasErrors(dir) ? name + "   (errors)" : name;
 
@@ -116,7 +116,7 @@ public sealed class LogsPage : UserControl
             {
                 if (await PickZip(name) is not { } picked)
                 {
-                    Say("Not saved.");
+                    Say(Localization.Text("Not saved."));
                     return;
                 }
                 path = picked;
@@ -124,15 +124,15 @@ public sealed class LogsPage : UserControl
             }
             if (count == 0)
             {
-                Say("No logs to save yet. Run the game first.");
+                Say(Localization.Text("No logs to save yet. Run the game first."));
                 return;
             }
-            Say($"Saved {count} files to {path}.");
+            Say(Localization.Format($"Saved {count} files to {path}."));
             Ui.Reveal(path);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
         {
-            Say($"Couldn't save the logs: {e.Message}");
+            Say(Localization.Format($"Couldn't save the logs: {e.Message}"));
         }
         finally
         {
@@ -151,7 +151,7 @@ public sealed class LogsPage : UserControl
         if (TopLevel.GetTopLevel(this) is not { } top) return null;
         var picked = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "Save logs for a report",
+            Title = Localization.Text("Save logs for a report"),
             SuggestedFileName = name,
             DefaultExtension = "zip",
             FileTypeChoices = [new FilePickerFileType("Zip") { Patterns = ["*.zip"] }],
@@ -163,7 +163,7 @@ public sealed class LogsPage : UserControl
     {
         if (runs.SelectedIndex == 0)
         {
-            view.SetText(installLog.Text.Length > 0 ? installLog.Text : "Nothing installed since the app opened.");
+            view.SetText(installLog.Text.Length > 0 ? installLog.Text : Localization.Text("Nothing installed since the app opened."));
             return;
         }
         if (fresh) tail.Reset();

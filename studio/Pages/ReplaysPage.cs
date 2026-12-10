@@ -37,12 +37,12 @@ public sealed class ReplaysPage : UserControl
     readonly TextBlock status = new() { FontSize = 13, Foreground = Look.Brush(Teal), VerticalAlignment = VerticalAlignment.Center };
     readonly TextBlock empty = new() { FontSize = 14, Foreground = Look.Brush(Look.Dim), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(12, 16) };
     readonly TextBlock filterLine = new() { FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = Look.Brush(Look.Dim), VerticalAlignment = VerticalAlignment.Center };
-    readonly TextBox search = new() { PlaceholderText = "Search names, maps, notes", Width = 220, VerticalAlignment = VerticalAlignment.Center };
-    readonly ComboBox legend = Combo("Any legend");
-    readonly ComboBox map = Combo("Any map");
-    readonly ComboBox opponent = Combo("Any opponent");
-    readonly ComboBox mode = Combo("Any mode");
-    readonly ComboBox tag = Combo("Any tag");
+    readonly TextBox search = new() { PlaceholderText = Localization.Text("Search names, maps, notes"), Width = 220, VerticalAlignment = VerticalAlignment.Center };
+    readonly ComboBox legend = Combo(Localization.Text("Any legend"));
+    readonly ComboBox map = Combo(Localization.Text("Any map"));
+    readonly ComboBox opponent = Combo(Localization.Text("Any opponent"));
+    readonly ComboBox mode = Combo(Localization.Text("Any mode"));
+    readonly ComboBox tag = Combo(Localization.Text("Any tag"));
     readonly List<(ReplayFolder Folder, Button Button)> tabButtons = [];
     readonly List<(string Chip, Button Button)> chipButtons = [];
     readonly HashSet<string> picked = new(StringComparer.Ordinal);
@@ -78,11 +78,11 @@ public sealed class ReplaysPage : UserControl
         PickPlayer = (version, game, current) => ReplayPlayers.For(version, game, this.runner, current);
         OldVersions.Job.Changed += () => Dispatcher.UIThread.Post(OldVersionChanged);
         KeepPlayer = KeepNow;
-        var title = new TextBlock { Text = "REPLAYS", FontSize = 34, FontWeight = FontWeight.Black, Foreground = Look.Brush(Look.Text) };
+        var title = new TextBlock { Text = Localization.Text("REPLAYS"), FontSize = 34, FontWeight = FontWeight.Black, Foreground = Look.Brush(Look.Text) };
         var tools = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center,
-            Children = { accountsButton, Look.Secondary("Refresh", Look.Refresh, Reload), Look.Secondary("Open folder", Look.Folder, OpenFolder) },
+            Children = { accountsButton, Look.Secondary(Localization.Text("Refresh"), Look.Refresh, Reload), Look.Secondary(Localization.Text("Open folder"), Look.Folder, OpenFolder) },
         };
         accountsButton.Flyout = new Flyout { Content = accountsBox, Placement = PlacementMode.BottomEdgeAlignedRight };
         accountsButton.Click += (_, _) => FillAccounts();
@@ -103,7 +103,7 @@ public sealed class ReplaysPage : UserControl
             chipButtons.Add((c, b));
             chips.Children.Add(b);
         }
-        var filterButton = Look.Secondary("Filters", Look.Tune, () => { });
+        var filterButton = Look.Secondary(Localization.Text("Filters"), Look.Tune, () => { });
         filterButton.Flyout = FiltersFlyout();
         var filters = new DockPanel { Margin = new Thickness(0, 8, 0, 8) };
         DockPanel.SetDock(search, Dock.Right);
@@ -181,16 +181,16 @@ public sealed class ReplaysPage : UserControl
     public Task? Reading { get; private set; }
     public Task? Working { get; private set; }
 
-    readonly Button accountsButton = Look.Secondary("Your accounts", Look.Home, () => { });
+    readonly Button accountsButton = Look.Secondary(Localization.Text("Your accounts"), Look.Home, () => { });
     readonly StackPanel accountsBox = new() { Spacing = 8, Width = 380 };
 
     void FillAccounts()
     {
         accountsBox.Children.Clear();
-        accountsBox.Children.Add(Caption("YOUR ACCOUNTS"));
-        accountsBox.Children.Add(Dim("An ID that keeps showing up in your online replays against different people is you. Wins and losses on this page count these."));
+        accountsBox.Children.Add(Caption(Localization.Text("YOUR ACCOUNTS")));
+        accountsBox.Children.Add(Dim(Localization.Text("An ID that keeps showing up in your online replays against different people is you. Wins and losses on this page count these.")));
         var (_, removed) = ReplayAccounts.Choices();
-        if (library.Accounts.Count == 0) accountsBox.Children.Add(Dim("None yet. Online matches you've saved as replays show up here."));
+        if (library.Accounts.Count == 0) accountsBox.Children.Add(Dim(Localization.Text("None yet. Online matches you've saved as replays show up here.")));
         foreach (var a in library.Accounts)
         {
             var games = a.Wins + a.Losses;
@@ -202,13 +202,13 @@ public sealed class ReplaysPage : UserControl
                     new TextBlock { Text = a.Name, FontSize = 15, FontWeight = FontWeight.Bold, Foreground = Look.Brush(Look.Text) },
                     new TextBlock
                     {
-                        Text = $"ID {a.Pid} · {a.Replays} replays" + (games > 0 ? $" · {a.Wins}W {a.Losses}L ({(double)a.Wins / games:P0})" : "") + (a.Names.Count > 1 ? " · also " + string.Join(", ", a.Names.Skip(1).Take(2)) : ""),
+                        Text = Localization.Format($"ID {a.Pid} · {a.Replays} replays") + (games > 0 ? $" · {a.Wins}W {a.Losses}L ({(double)a.Wins / games:P0})" : "") + (a.Names.Count > 1 ? Localization.Text(" · also ") + string.Join(", ", a.Names.Skip(1).Take(2)) : ""),
                         FontSize = 12, Foreground = Look.Brush(Look.Dim), TextWrapping = TextWrapping.Wrap,
                     },
                 },
             };
             var pid = a.Pid;
-            var notMe = Look.Link("Not me", Look.Close, () => Choose(pid, false));
+            var notMe = Look.Link(Localization.Text("Not me"), Look.Close, () => Choose(pid, false));
             notMe.VerticalAlignment = VerticalAlignment.Center;
             var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { words, notMe } };
             Grid.SetColumn(notMe, 1);
@@ -216,17 +216,17 @@ public sealed class ReplaysPage : UserControl
         }
         if (removed.Count > 0)
         {
-            accountsBox.Children.Add(Caption("NOT YOU"));
+            accountsBox.Children.Add(Caption(Localization.Text("NOT YOU")));
             foreach (var pid in removed.Order())
             {
                 var name = all.SelectMany(e => e.Players).FirstOrDefault(p => p.Pid == pid)?.Name.Trim() ?? "";
-                var back = Look.Link("It's me", Look.Check, () => Choose(pid, true));
+                var back = Look.Link(Localization.Text("It's me"), Look.Check, () => Choose(pid, true));
                 var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { Dim((name.Length > 0 ? name + " · " : "") + "ID " + pid), back } };
                 Grid.SetColumn(back, 1);
                 accountsBox.Children.Add(row);
             }
         }
-        var box = new TextBox { PlaceholderText = "Another ID of yours", Width = 200 };
+        var box = new TextBox { PlaceholderText = Localization.Text("Another ID of yours"), Width = 200 };
         var add = Look.Secondary("Add", Look.Plus, () =>
         {
             if (int.TryParse((box.Text ?? "").Trim(), out var id) && id > 0) Choose(id, true);
@@ -273,7 +273,7 @@ public sealed class ReplaysPage : UserControl
             box.HorizontalAlignment = HorizontalAlignment.Stretch;
             stack.Children.Add(new StackPanel { Spacing = 3, Children = { Caption(label), box } });
         }
-        stack.Children.Add(Look.Secondary("Clear", Look.Close, () =>
+        stack.Children.Add(Look.Secondary(Localization.Text("Clear"), Look.Close, () =>
         {
             foreach (var c in new[] { legend, map, opponent, mode, tag }) c.SelectedIndex = 0;
             search.Text = "";
@@ -283,7 +283,7 @@ public sealed class ReplaysPage : UserControl
     }
 
     void OpenFolder() =>
-        Ui.Open(library.Replays, create: true, missing: "Can't find your replays yet. Pick the game's folder in Settings.");
+        Ui.Open(library.Replays, create: true, missing: Localization.Text("Can't find your replays yet. Pick the game's folder in Settings."));
 
     void PickTab(ReplayFolder f)
     {
@@ -325,14 +325,14 @@ public sealed class ReplaysPage : UserControl
     {
         if (loading) return;
         loading = true;
-        status.Text = "Reading your replays...";
+        status.Text = Localization.Text("Reading your replays...");
         var keep = (list.SelectedItem as ReplayEntry)?.Path;
         library.PlayerVersion = ReplayPlayers.LiveReplayVersion(state.Game);
         KeepPlayer();
         _ = Task.Run(() => OldVersions.EnsurePackAsync()).ContinueWith(_ => Dispatcher.UIThread.Post(() => ShowDetail(list.SelectedItem as ReplayEntry)));
         Reading = Task.Run(() => library.Load((done, total) => Dispatcher.UIThread.Post(() =>
         {
-            if (loading) status.Text = $"Reading your replays... {done} of {total}";
+            if (loading) status.Text = Localization.Format($"Reading your replays... {done} of {total}");
         }))).ContinueWith(t => Dispatcher.UIThread.InvokeAsync(() =>
         {
             loading = false;
@@ -347,11 +347,11 @@ public sealed class ReplaysPage : UserControl
                 .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToList();
             modeNames = all.Select(ModeText).Where(m => m.Length > 0).Distinct().Order(StringComparer.Ordinal).ToList();
             tagNames = library.AllTags().ToList();
-            Refill(legend, "Any legend", legendIds.Select(LegendName));
-            Refill(map, "Any map", mapNames);
-            Refill(opponent, "Any opponent", opponentNames);
-            Refill(mode, "Any mode", modeNames);
-            Refill(tag, "Any tag", tagNames);
+            Refill(legend, Localization.Text("Any legend"), legendIds.Select(LegendName));
+            Refill(map, Localization.Text("Any map"), mapNames);
+            Refill(opponent, Localization.Text("Any opponent"), opponentNames);
+            Refill(mode, Localization.Text("Any mode"), modeNames);
+            Refill(tag, Localization.Text("Any tag"), tagNames);
             Apply(keep);
         }).GetTask()).Unwrap();
     }
@@ -406,16 +406,16 @@ public sealed class ReplaysPage : UserControl
         if (opponent.SelectedIndex > 0) parts.Add("VS " + opponent.SelectedItem);
         if (modeWanted != null) parts.Add(modeWanted);
         if (tag.SelectedIndex > 0) parts.Add("TAG " + tag.SelectedItem);
-        filterLine.Text = parts.Count == 0 ? "NO FILTERS" : string.Join(" · ", parts).ToUpperInvariant();
+        filterLine.Text = parts.Count == 0 ? Localization.Text("NO FILTERS") : string.Join(" · ", parts).ToUpperInvariant();
         var inTab = all.Count(e => e.Folder == tab);
-        if (!loading) status.Text = all.Count == 0 ? "" : (shown.Count == inTab ? $"{inTab} replays" : $"{shown.Count} of {inTab} replays")
-            + (library.Accounts.Count > 0 ? " · you: " + string.Join(", ", library.Accounts.Select(a => a.Name)) : "");
-        empty.Text = loading ? "Reading your replays..."
-            : library.Replays == null ? "Can't find Brawlhalla yet. Pick the game's folder in Settings."
-            : !library.HasKey && all.Count > 0 ? "Couldn't read these replays with your game's files. Check the game folder in Settings."
-            : all.Count == 0 ? "No replays yet. Brawlhalla saves one after every match in " + library.Replays + "."
-            : inTab == 0 ? (tab == ReplayFolder.Excalibur ? "No replays from Excalibur's client and server yet." : "Nothing in this folder.")
-            : shown.Count == 0 ? "No replays match these filters." : "";
+        if (!loading) status.Text = all.Count == 0 ? "" : (shown.Count == inTab ? Localization.Format($"{inTab} replays") : Localization.Format($"{shown.Count} of {inTab} replays"))
+            + (library.Accounts.Count > 0 ? Localization.Text(" · you: ") + string.Join(", ", library.Accounts.Select(a => a.Name)) : "");
+        empty.Text = loading ? Localization.Text("Reading your replays...")
+            : library.Replays == null ? Localization.Text("Can't find Brawlhalla yet. Pick the game's folder in Settings.")
+            : !library.HasKey && all.Count > 0 ? Localization.Text("Couldn't read these replays with your game's files. Check the game folder in Settings.")
+            : all.Count == 0 ? Localization.Text("No replays yet. Brawlhalla saves one after every match in ") + library.Replays + "."
+            : inTab == 0 ? (tab == ReplayFolder.Excalibur ? Localization.Text("No replays from Excalibur's client and server yet.") : Localization.Text("Nothing in this folder."))
+            : shown.Count == 0 ? Localization.Text("No replays match these filters.") : "";
         empty.IsVisible = empty.Text.Length > 0;
         list.SelectedItem = shown.FirstOrDefault(e => e.Path == keepPath) ?? shown.FirstOrDefault();
         if (list.SelectedItem == null) ShowDetail(null);
@@ -438,13 +438,13 @@ public sealed class ReplaysPage : UserControl
     static string Ago(DateTime t)
     {
         var s = (DateTime.Now - t).TotalSeconds;
-        if (s < 3600) return Math.Max(1, (int)(s / 60)) + " MIN AGO";
+        if (s < 3600) return Math.Max(1, (int)(s / 60)) + Localization.Text(" MIN AGO");
         if (s < 86400) return (int)(s / 3600) + " H AGO";
-        if (s < 86400 * 30) return (int)(s / 86400) + (s < 86400 * 2 ? " DAY AGO" : " DAYS AGO");
+        if (s < 86400 * 30) return (int)(s / 86400) + (s < 86400 * 2 ? Localization.Text(" DAY AGO") : Localization.Text(" DAYS AGO"));
         return t.ToString("d MMM yyyy").ToUpperInvariant();
     }
 
-    static string Why(ReplayEntry e) => !e.Indexed ? (e.Why == "nokey" ? "NOT READ" : e.Why == "empty" ? "NO PLAYERS" : "UNREADABLE") : e.Why == "version" ? "OLD VERSION" : e.Why == "map" ? "MAP NOT FOUND" : "";
+    static string Why(ReplayEntry e) => !e.Indexed ? (e.Why == "nokey" ? Localization.Text("NOT READ") : e.Why == "empty" ? Localization.Text("NO PLAYERS") : "UNREADABLE") : e.Why == "version" ? Localization.Text("OLD VERSION") : e.Why == "map" ? Localization.Text("MAP NOT FOUND") : "";
 
     Control Row(ReplayEntry e)
     {
@@ -462,10 +462,10 @@ public sealed class ReplaysPage : UserControl
         var sub = Join(" · ", e.MapName, e.LengthMs > 0 ? Clock(e.LengthMs) : "");
         if (sub.Length > 0) modeLine.Inlines!.Add(new Avalonia.Controls.Documents.Run(sub) { FontSize = 12, Foreground = Look.Brush(Look.Dim) });
         var marks = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Right };
-        if (e.Result.Length > 0) marks.Children.Add(Pill(e.Result == "win" ? "WIN" : "LOSS", e.Result == "win" ? Look.Good : Loss));
-        if (favorites.Contains(e.File)) marks.Children.Add(Pill("FAV", Teal));
-        if (library.HasStats(e)) marks.Children.Add(Pill("STATS", Look.Accent));
-        if (notes.ContainsKey(e.File)) marks.Children.Add(Pill("NOTE", Look.Dim));
+        if (e.Result.Length > 0) marks.Children.Add(Pill(e.Result == "win" ? Localization.Text("WIN") : Localization.Text("LOSS"), e.Result == "win" ? Look.Good : Loss));
+        if (favorites.Contains(e.File)) marks.Children.Add(Pill(Localization.Text("FAV"), Teal));
+        if (library.HasStats(e)) marks.Children.Add(Pill(Localization.Text("STATS"), Look.Accent));
+        if (notes.ContainsKey(e.File)) marks.Children.Add(Pill(Localization.Text("NOTE"), Look.Dim));
         marks.Children.Add(new TextBlock { Text = Ago(e.Time), FontSize = 12, FontWeight = FontWeight.Bold, Foreground = Look.Brush(Look.Text), VerticalAlignment = VerticalAlignment.Center });
         var icons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom };
         foreach (var p in OrderedPlayers(e).Take(4))
@@ -520,7 +520,7 @@ public sealed class ReplaysPage : UserControl
     {
         if (e == null)
         {
-            detail.Content = new TextBlock { Text = loading ? "" : "Pick a replay.", Foreground = Look.Brush(Look.Dim), Margin = new Thickness(18) };
+            detail.Content = new TextBlock { Text = loading ? "" : Localization.Text("Pick a replay."), Foreground = Look.Brush(Look.Dim), Margin = new Thickness(18) };
             return;
         }
         if (noteFile != e.File) note = null;
@@ -555,39 +555,39 @@ public sealed class ReplaysPage : UserControl
             inner.Children.Add(Dim(why switch
             {
                 "OLD VERSION" => KeptPick(e) is { } kept
-                    ? $"Made by Brawlhalla {ReplayPlayers.Shown(kept.Version)}. WATCH and GET STATS use the {ReplayPlayers.Shown(kept.Version)} replay player and game files saved before the update."
+                    ? Localization.Format($"Made by Brawlhalla {ReplayPlayers.Shown(kept.Version)}. WATCH and GET STATS use the {ReplayPlayers.Shown(kept.Version)} replay player and game files saved before the update.")
                     : e.Indexed && ReplayPlayers.LiveReplayVersion(state.Game) is > 0 and var live && e.Version > live
-                    ? "Made by a newer Brawlhalla than your Excalibur. It'll play here once Excalibur is updated to that version."
+                    ? Localization.Text("Made by a newer Brawlhalla than your Excalibur. It'll play here once Excalibur is updated to that version.")
                     : e.Indexed && OldCopy(e) is { } copy
-                    ? $"Made by Brawlhalla {copy.Game}, replay version {e.Version}. WATCH and GET STATS play it in a saved copy of {copy.Game}."
+                    ? Localization.Format($"Made by Brawlhalla {copy.Game}, replay version {e.Version}. WATCH and GET STATS play it in a saved copy of {copy.Game}.")
                     : e.Indexed && OldVersions.For(e.Version) is { } steam
-                    ? $"Made by Brawlhalla {steam.Label}. Get {steam.Label} from Steam to watch it and see its stats. It's about {Megabytes(steam.Bytes)} and uses your own Steam account."
+                    ? Localization.Format($"Made by Brawlhalla {steam.Label}. Get {steam.Label} from Steam to watch it and see its stats. It's about {Megabytes(steam.Bytes)} and uses your own Steam account.")
                     : e.Indexed
-                    ? $"Made by an older Brawlhalla, replay version {e.Version}. You can see its details below, but there's no copy of that version to play it in yet."
-                    : "Made by a much older Brawlhalla that saved replays differently. It can't be read or played.",
-                "MAP NOT FOUND" => "Its map isn't in your game's files, so it can't be shown.",
-                "NOT READ" => "Couldn't read it with your game's files. Check the game folder in Settings.",
-                "NO PLAYERS" => "Someone quit while the match was loading, so there are no players or map in it.",
-                _ => "This replay can't be read. The file is damaged or didn't finish saving.",
+                    ? Localization.Format($"Made by an older Brawlhalla, replay version {e.Version}. You can see its details below, but there's no copy of that version to play it in yet.")
+                    : Localization.Text("Made by a much older Brawlhalla that saved replays differently. It can't be read or played."),
+                "MAP NOT FOUND" => Localization.Text("Its map isn't in your game's files, so it can't be shown."),
+                "NOT READ" => Localization.Text("Couldn't read it with your game's files. Check the game folder in Settings."),
+                "NO PLAYERS" => Localization.Text("Someone quit while the match was loading, so there are no players or map in it."),
+                _ => Localization.Text("This replay can't be read. The file is damaged or didn't finish saving."),
             }));
         var afterWhy = inner.Children.Count;
         for (var i = 0; i < e.Players.Count; i++) inner.Children.Add(PlayerRow(e, i));
         if (e.Indexed && e.LengthMs > 0)
         {
-            inner.Children.Add(Caption(e.Kos.Count > 0 ? "KOS · CLICK ONE TO WATCH FROM IT" : "NO KOS"));
+            inner.Children.Add(Caption(e.Kos.Count > 0 ? Localization.Text("KOS · CLICK ONE TO WATCH FROM IT") : Localization.Text("NO KOS")));
             var timeline = new KoTimeline(e, PlayerColours);
             timeline.Picked += ms => _ = Watch(e, Math.Max(0, ms - 3000));
             inner.Children.Add(timeline);
         }
         if (library.ModsOf(e) is { } savedMods)
         {
-            inner.Children.Add(Caption(savedMods.Count == 0 ? "SAVED WITH NO MODS" : "SAVED WITH MODS"));
+            inner.Children.Add(Caption(savedMods.Count == 0 ? Localization.Text("SAVED WITH NO MODS") : Localization.Text("SAVED WITH MODS")));
             if (savedMods.Count > 0)
             {
                 var off = library.ModsMissingNow(savedMods);
-                inner.Children.Add(Dim(string.Join(" · ", savedMods.Select(m => $"{m.Name} {m.Version}" + (m.Live ? " (art only)" : "")))
-                    + (off.Count == 0 ? ". The same mods are on now." :
-                        ". Off or changed since: " + string.Join(", ", off.Select(m => $"{m.Name} {m.Version}")) + ". Turn them on in Mods or the replay may play differently.")));
+                inner.Children.Add(Dim(string.Join(" · ", savedMods.Select(m => $"{m.Name} {m.Version}" + (m.Live ? Localization.Text(" (art only)") : "")))
+                    + (off.Count == 0 ? Localization.Text(". The same mods are on now.") :
+                        Localization.Text(". Off or changed since: ") + string.Join(", ", off.Select(m => $"{m.Name} {m.Version}")) + Localization.Text(". Turn them on in Mods or the replay may play differently."))));
             }
         }
         var buttons = new WrapPanel { ItemSpacing = 8, LineSpacing = 8, Margin = new Thickness(0, 6, 0, 0) };
@@ -609,7 +609,7 @@ public sealed class ReplaysPage : UserControl
                 if (oldBar.Parent is Panel holder) holder.Children.Remove(oldBar);
                 var getting = new StackPanel { Spacing = 10, Children = { oldBar } };
                 if (OldVersions.Job.Code is { } code) getting.Children.Add(QrPicture.From(code));
-                getting.Children.Add(Look.Link("Stop", Look.Close, OldVersions.Job.Stop));
+                getting.Children.Add(Look.Link(Localization.Text("Stop"), Look.Close, OldVersions.Job.Stop));
                 inner.Children.Insert(afterWhy, getting);
             }
             if (OldVersions.Job.ProblemFor is { } failed && (failed == fromSteam.Tag || failed == "all") && OldVersions.Job.Problem is { } problem)
@@ -617,14 +617,14 @@ public sealed class ReplaysPage : UserControl
         }
         watch.IsEnabled = busyFile == null && playable;
         buttons.Children.Add(watch);
-        if (StatsOf(e) is not null) buttons.Children.Add(Big("MATCH STATS", () =>
+        if (StatsOf(e) is not null) buttons.Children.Add(Big(Localization.Text("MATCH STATS"), () =>
         {
             if (StatsOf(e) is { } now && Current(now)) ShowStats(e, now);
             else _ = GetStats(e);
         }));
         else
         {
-            var get = Big(busyFile == e.File ? "WORKING..." : "GET STATS", () => _ = GetStats(e));
+            var get = Big(busyFile == e.File ? "WORKING..." : Localization.Text("GET STATS"), () => _ = GetStats(e));
             get.IsEnabled = busyFile == null && playable;
             buttons.Children.Add(get);
         }
@@ -644,7 +644,7 @@ public sealed class ReplaysPage : UserControl
         if (editing) NoteEditor(inner, e, current);
         else if (!current.IsEmpty)
         {
-            inner.Children.Add(Caption("NOTE AND TAGS"));
+            inner.Children.Add(Caption(Localization.Text("NOTE AND TAGS")));
             if (current.Note.Length > 0) inner.Children.Add(new TextBlock { Text = current.Note, FontSize = 13, Foreground = Look.Brush(Look.Text), TextWrapping = TextWrapping.Wrap });
             if (current.Tags.Count > 0)
             {
@@ -671,18 +671,18 @@ public sealed class ReplaysPage : UserControl
         var name = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         name.Children.Add(new TextBlock
         {
-            Text = (p.Name.Trim().Length > 0 ? p.Name.Trim() : "Player " + (i + 1)).ToUpperInvariant(), FontSize = 18, FontWeight = FontWeight.Black,
+            Text = (p.Name.Trim().Length > 0 ? p.Name.Trim() : Localization.Text("Player ") + (i + 1)).ToUpperInvariant(), FontSize = 18, FontWeight = FontWeight.Black,
             Foreground = Look.Brush(Look.Text), TextTrimming = TextTrimming.CharacterEllipsis,
         });
-        if (i == e.Me) name.Children.Add(Pill("YOU", Teal));
-        if (e.Winner >= 0 && (e.Winner == i || e.Teams && e.Players[e.Winner].Team == p.Team) || p.Place == 1) name.Children.Add(Pill("WINNER", Look.Good));
+        if (i == e.Me) name.Children.Add(Pill(Localization.Text("YOU"), Teal));
+        if (e.Winner >= 0 && (e.Winner == i || e.Teams && e.Players[e.Winner].Team == p.Team) || p.Place == 1) name.Children.Add(Pill(Localization.Text("WINNER"), Look.Good));
         var lines = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center, Children = { name } };
-        var who = Join(" · ", string.Join(", ", p.Legends.Where(l => l > 0).Select(LegendName)), e.Teams ? "Team " + p.Team : "", p.Pid != 0 ? "ID " + p.Pid : "");
+        var who = Join(" · ", string.Join(", ", p.Legends.Where(l => l > 0).Select(LegendName)), e.Teams ? Localization.Text("Team ") + p.Team : "", p.Pid != 0 ? "ID " + p.Pid : "");
         if (who.Length > 0) lines.Children.Add(new TextBlock { Text = who, FontSize = 12, Foreground = Look.Brush(Look.Dim) });
         if (p.Inputs.Actions > 0)
             lines.Children.Add(new TextBlock
             {
-                Text = $"APM {p.Inputs.PerMinute(e.LengthMs)}  ·  LIGHT {p.Inputs.Light}  ·  HEAVY {p.Inputs.Heavy}  ·  DODGE {p.Inputs.Dodge}  ·  JUMP {p.Inputs.Jump}  ·  THROW {p.Inputs.Throw}",
+                Text = Localization.Format($"APM {p.Inputs.PerMinute(e.LengthMs)}  ·  LIGHT {p.Inputs.Light}  ·  HEAVY {p.Inputs.Heavy}  ·  DODGE {p.Inputs.Dodge}  ·  JUMP {p.Inputs.Jump}  ·  THROW {p.Inputs.Throw}"),
                 FontSize = 11.5, FontWeight = FontWeight.SemiBold, Foreground = Look.Brush(Look.Text), Opacity = 0.85,
             });
         face.VerticalAlignment = VerticalAlignment.Center;
@@ -696,31 +696,31 @@ public sealed class ReplaysPage : UserControl
     {
         var stack = new StackPanel { Spacing = 4, Width = 230 };
         var starred = favorites.Contains(e.File);
-        stack.Children.Add(Look.Link(starred ? "Remove from Favorites" : "Add to Favorites", starred ? Look.Close : Look.Tag, () =>
+        stack.Children.Add(Look.Link(starred ? Localization.Text("Remove from Favorites") : Localization.Text("Add to Favorites"), starred ? Look.Close : Look.Tag, () =>
         {
             var why = starred ? library.RemoveFromFavorites(e) : library.AddToFavorites(e);
-            Say(e, why ?? (starred ? "Taken out of Favorites." : "Added to Favorites. There's a copy in the Favorites folder."));
+            Say(e, why ?? (starred ? Localization.Text("Taken out of Favorites.") : Localization.Text("Added to Favorites. There's a copy in the Favorites folder.")));
             Reload();
         }));
-        stack.Children.Add(Look.Link("Show the file", Look.Folder, () => Ui.Reveal(e.Path)));
+        stack.Children.Add(Look.Link(Localization.Text("Show the file"), Look.Folder, () => Ui.Reveal(e.Path)));
         if (library.FramesPath(e) is { } frames && File.Exists(frames))
-            stack.Children.Add(Look.Link("Make the match view again", Look.Refresh, () =>
+            stack.Children.Add(Look.Link(Localization.Text("Make the match view again"), Look.Refresh, () =>
             {
                 try { File.Delete(frames); } catch (IOException) { }
                 _ = Watch(e, -1);
             }));
         if (OperatingSystem.IsWindows())
-            stack.Children.Add(Look.Link(deleteArmed == e.Path ? "Click again to delete it" : "Delete", Look.Trash, () =>
+            stack.Children.Add(Look.Link(deleteArmed == e.Path ? Localization.Text("Click again to delete it") : Localization.Text("Delete"), Look.Trash, () =>
             {
                 if (deleteArmed != e.Path)
                 {
                     deleteArmed = e.Path;
-                    Say(e, "This moves the replay to the Recycle Bin. Open MORE and click again to confirm.");
+                    Say(e, Localization.Text("This moves the replay to the Recycle Bin. Open MORE and click again to confirm."));
                     return;
                 }
                 deleteArmed = null;
                 var why = Recycle(e.Path);
-                Say(e, why ?? "Moved to the Recycle Bin.");
+                Say(e, why ?? Localization.Text("Moved to the Recycle Bin."));
                 Reload();
             }));
         return new Flyout { Content = stack, Placement = PlacementMode.TopEdgeAlignedLeft };
@@ -728,8 +728,8 @@ public sealed class ReplaysPage : UserControl
 
     void NoteEditor(StackPanel inner, ReplayEntry e, ReplayNote current)
     {
-        inner.Children.Add(Caption("NOTE AND TAGS"));
-        var text = new TextBox { Text = current.Note, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 70, PlaceholderText = "A note for this replay" };
+        inner.Children.Add(Caption(Localization.Text("NOTE AND TAGS")));
+        var text = new TextBox { Text = current.Note, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 70, PlaceholderText = Localization.Text("A note for this replay") };
         var tags = new WrapPanel { ItemSpacing = 6, LineSpacing = 6 };
         var chosen = current.Tags.ToList();
         void Save()
@@ -737,19 +737,19 @@ public sealed class ReplaysPage : UserControl
             var now = library.SetNote(e.File, new ReplayNote(text.Text ?? "", chosen));
             notes = library.Notes();
             tagNames = library.AllTags().ToList();
-            Refill(tag, "Any tag", tagNames);
+            Refill(tag, Localization.Text("Any tag"), tagNames);
             Say(e, now switch
             {
-                null => "Not saved. Pick the game folder in Settings first.",
+                null => Localization.Text("Not saved. Pick the game folder in Settings first."),
                 true => "Saved.",
-                false => "Saved for later. It's written when Brawlhalla closes.",
+                false => Localization.Text("Saved for later. It's written when Brawlhalla closes."),
             });
         }
         foreach (var t in chosen.ToList())
             tags.Children.Add(Look.Secondary(t, Look.Close, () => { chosen.Remove(t); Save(); }));
         foreach (var t in tagNames.Where(t => !chosen.Contains(t, StringComparer.OrdinalIgnoreCase)).Take(12))
             tags.Children.Add(Look.Link("+ " + t, Look.Tag, () => { chosen.Add(t); Save(); }));
-        var newTag = new TextBox { PlaceholderText = "New tag, then Enter", Width = 160 };
+        var newTag = new TextBox { PlaceholderText = Localization.Text("New tag, then Enter"), Width = 160 };
         newTag.KeyDown += (_, k) =>
         {
             if (k.Key != Key.Enter || string.IsNullOrWhiteSpace(newTag.Text)) return;
@@ -759,7 +759,7 @@ public sealed class ReplaysPage : UserControl
         tags.Children.Add(newTag);
         inner.Children.Add(text);
         inner.Children.Add(tags);
-        inner.Children.Add(Look.Secondary("Save note", Look.Check, Save));
+        inner.Children.Add(Look.Secondary(Localization.Text("Save note"), Look.Check, Save));
     }
 
     public Task Watch(ReplayEntry e, int atMs) => Play(e, atMs, false);
@@ -783,23 +783,23 @@ public sealed class ReplaysPage : UserControl
             }
             var live = ReplayPlayers.LiveReplayVersion(game);
             Say(e, live > 0 && e.Version > live
-                ? "This replay is from a newer Brawlhalla than your Excalibur. It'll play once Excalibur is updated to that version."
-                : "This replay is from an older Brawlhalla, and there's no copy of that version to play it in.");
+                ? Localization.Text("This replay is from a newer Brawlhalla than your Excalibur. It'll play once Excalibur is updated to that version.")
+                : Localization.Text("This replay is from an older Brawlhalla, and there's no copy of that version to play it in."));
             return;
         }
         if (!e.Indexed || (!e.Ok && e.Why != "version"))
         {
-            Say(e, "This replay can't be played.");
+            Say(e, Localization.Text("This replay can't be played."));
             return;
         }
         if (game == null)
         {
-            Say(e, "Can't find Brawlhalla yet. Pick the game's folder in Settings.");
+            Say(e, Localization.Text("Can't find Brawlhalla yet. Pick the game's folder in Settings."));
             return;
         }
         if (pick == null)
         {
-            Say(e, why ?? "There's no replay player for this replay's version.");
+            Say(e, why ?? Localization.Text("There's no replay player for this replay's version."));
             return;
         }
         var player = pick.Runner;
@@ -808,8 +808,8 @@ public sealed class ReplaysPage : UserControl
         {
             if (!player.CanView && !(player.CanPrepare && player.HasViewSource))
             {
-                Say(e, "Your Excalibur doesn't have the replay player yet. "
-                    + "Update Excalibur in Settings once the next release is out.");
+                Say(e, Localization.Text("Your Excalibur doesn't have the replay player yet. ")
+                    + Localization.Text("Update Excalibur in Settings once the next release is out."));
                 return;
             }
             if (!player.CanView)
@@ -829,13 +829,13 @@ public sealed class ReplaysPage : UserControl
         }
         if (library.FramesPath(e) is not { } target)
         {
-            Say(e, "Can't find Excalibur's files yet. Start Excalibur once or pick the game folder in Settings.");
+            Say(e, Localization.Text("Can't find Excalibur's files yet. Start Excalibur once or pick the game folder in Settings."));
             return;
         }
         if (!player.Prepared && !player.CanPrepare)
         {
-            Say(e, "Match stats need the replay player, and your Excalibur doesn't have it yet. "
-                + "Update Excalibur in Settings once the next release is out.");
+            Say(e, Localization.Text("Match stats need the replay player, and your Excalibur doesn't have it yet. ")
+                + Localization.Text("Update Excalibur in Settings once the next release is out."));
             return;
         }
         busyFile = e.File;
@@ -847,12 +847,12 @@ public sealed class ReplaysPage : UserControl
     {
         try
         {
-            busyNote = "Setting up the replay player. The first time takes a minute or two.";
+            busyNote = Localization.Text("Setting up the replay player. The first time takes a minute or two.");
             ShowDetail(list.SelectedItem as ReplayEntry);
             if (await player.PrepareAsync() is { } why)
             {
                 busyFile = null;
-                Say(e, "The replay player couldn't be built: " + why);
+                Say(e, Localization.Text("The replay player couldn't be built: ") + why);
                 return;
             }
         }
@@ -863,7 +863,7 @@ public sealed class ReplaysPage : UserControl
         }
         KeepPlayer();
         if (player.CanView) ShowView(e, atMs, () => StartView(e, player, game));
-        else Say(e, "The replay player is ready but can't show the game. Update Excalibur in Settings.");
+        else Say(e, Localization.Text("The replay player is ready but can't show the game. Update Excalibur in Settings."));
     }
 
     async Task Run(ReplayEntry e, ReplayRunner player, string game, string target)
@@ -872,18 +872,18 @@ public sealed class ReplaysPage : UserControl
         {
             if (!player.Prepared)
             {
-                busyNote = "Setting up the replay player. The first time takes a minute or two.";
+                busyNote = Localization.Text("Setting up the replay player. The first time takes a minute or two.");
                 ShowDetail(list.SelectedItem as ReplayEntry);
                 if (await player.PrepareAsync() is { } why)
                 {
                     busyFile = null;
-                    Say(e, "The replay player couldn't be built: " + why);
+                    Say(e, Localization.Text("The replay player couldn't be built: ") + why);
                     return;
                 }
                 KeepPlayer();
             }
             busyProgress = true;
-            busyBar.Set("Starting the game", 0);
+            busyBar.Set(Localization.Text("Starting the game"), 0);
             ShowDetail(list.SelectedItem as ReplayEntry);
             var frames = await player.DumpAsync(game, e.Path, target, default, (text, part) => Dispatcher.UIThread.Post(() => busyBar.Set(text, part)));
             busyProgress = false;
@@ -891,12 +891,12 @@ public sealed class ReplaysPage : UserControl
             busyNote = null;
             if (!frames.Ok)
             {
-                Say(e, "The match couldn't be played: " + frames.Error);
+                Say(e, Localization.Text("The match couldn't be played: ") + frames.Error);
                 return;
             }
             framesCache.Remove(target);
             if (StatsOf(e) is { } stats) ShowStats(e, stats);
-            else Say(e, "An older replay player made this, so there are no match stats for it. Update Excalibur, then use Make the match view again under MORE.");
+            else Say(e, Localization.Text("An older replay player made this, so there are no match stats for it. Update Excalibur, then use Make the match view again under MORE."));
         }
         finally
         {
@@ -957,11 +957,11 @@ public sealed class ReplaysPage : UserControl
         }
         if (library.FramesPath(e) is not { } target)
         {
-            Say(e, "Can't find Excalibur's files yet. Start Excalibur once or pick the game folder in Settings.");
+            Say(e, Localization.Text("Can't find Excalibur's files yet. Start Excalibur once or pick the game folder in Settings."));
             return;
         }
         busyFile = e.File;
-        busyNote = $"Playing the match in Brawlhalla {old.Game}, the version that made it. This takes about 30 seconds.";
+        busyNote = Localization.Format($"Playing the match in Brawlhalla {old.Game}, the version that made it. This takes about 30 seconds.");
         ShowDetail(list.SelectedItem as ReplayEntry);
         var work = OldStatsRunner(old, e.Path, target);
         Working = work;
@@ -972,12 +972,12 @@ public sealed class ReplaysPage : UserControl
             busyNote = null;
             if (!frames.Ok)
             {
-                Say(e, "The match couldn't be played: " + frames.Error);
+                Say(e, Localization.Text("The match couldn't be played: ") + frames.Error);
                 return;
             }
             framesCache.Remove(target);
             if (StatsOf(e) is { } stats) ShowStats(e, stats);
-            else Say(e, "Brawlhalla " + old.Game + " didn't give match stats for this replay.");
+            else Say(e, "Brawlhalla " + old.Game + Localization.Text(" didn't give match stats for this replay."));
         }
         finally
         {
@@ -997,7 +997,7 @@ public sealed class ReplaysPage : UserControl
         }
         catch (Exception x) when (x is IOException or System.ComponentModel.Win32Exception or InvalidOperationException or UnauthorizedAccessException)
         {
-            Say(e, "The replay player couldn't start: " + x.Message);
+            Say(e, Localization.Text("The replay player couldn't start: ") + x.Message);
             return;
         }
         Viewer?.Close();
@@ -1008,7 +1008,7 @@ public sealed class ReplaysPage : UserControl
             VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
         };
         var top = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
-        var back = Look.Secondary("Back to the list", Look.Left, () =>
+        var back = Look.Secondary(Localization.Text("Back to the list"), Look.Left, () =>
         {
             CloseViewer();
             list.SelectedItem = (list.ItemsSource as IEnumerable<ReplayEntry>)?.FirstOrDefault(x => x.Path == e.Path) ?? list.SelectedItem;
@@ -1016,7 +1016,7 @@ public sealed class ReplaysPage : UserControl
         back.Margin = new Thickness(0, 0, 12, 0);
         DockPanel.SetDock(back, Dock.Left);
         top.Children.Add(back);
-        var stats = Look.Secondary("Match stats", Look.Pulse, () => _ = GetStats(e));
+        var stats = Look.Secondary(Localization.Text("Match stats"), Look.Pulse, () => _ = GetStats(e));
         stats.Margin = new Thickness(12, 0, 0, 0);
         DockPanel.SetDock(stats, Dock.Right);
         top.Children.Add(stats);
@@ -1057,11 +1057,11 @@ public sealed class ReplaysPage : UserControl
         Viewer = null;
         var title = new TextBlock
         {
-            Text = "MATCH STATS · " + Join(" · ", Title(e), ModeText(e), e.MapName), FontSize = 16, FontWeight = FontWeight.Black, Foreground = Look.Brush(Look.Text),
+            Text = Localization.Text("MATCH STATS · ") + Join(" · ", Title(e), ModeText(e), e.MapName), FontSize = 16, FontWeight = FontWeight.Black, Foreground = Look.Brush(Look.Text),
             VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
         };
         var top = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
-        var back = Look.Secondary("Back to the list", Look.Left, () =>
+        var back = Look.Secondary(Localization.Text("Back to the list"), Look.Left, () =>
         {
             CloseViewer();
             list.SelectedItem = (list.ItemsSource as IEnumerable<ReplayEntry>)?.FirstOrDefault(x => x.Path == e.Path) ?? list.SelectedItem;
@@ -1114,13 +1114,13 @@ public sealed class ReplaysPage : UserControl
             ("KOS", "", p => p.Kos.ToString(), p => p.Kos, 1),
             ("FALLS", "", p => p.Falls.ToString(), p => p.Falls, -1),
             ("SELF-KOS", "sds", p => p.Sds.ToString(), p => p.Sds, -1),
-            ("DODGES (IN THE AIR)", "dodges", p => stats.Unknown.Contains("airDodges") ? p.Dodges.ToString() : $"{p.Dodges} ({p.AirDodges})", null, 0),
+            (Localization.Text("DODGES (IN THE AIR)"), "dodges", p => stats.Unknown.Contains("airDodges") ? p.Dodges.ToString() : $"{p.Dodges} ({p.AirDodges})", null, 0),
             ("DASHES", "dashes", p => p.Dashes.ToString(), null, 0),
             ("JUMPS", "jumps", p => p.Jumps.ToString(), null, 0),
-            ("TIME IN THE AIR (ON WALLS)", "air", p => $"{Percent(p.AirMs, p.AirMs + p.GroundMs + p.WallMs)} ({Percent(p.WallMs, p.AirMs + p.GroundMs + p.WallMs)})", null, 0),
+            (Localization.Text("TIME IN THE AIR (ON WALLS)"), "air", p => $"{Percent(p.AirMs, p.AirMs + p.GroundMs + p.WallMs)} ({Percent(p.WallMs, p.AirMs + p.GroundMs + p.WallMs)})", null, 0),
             ("CLASHES", "clashes", p => p.Clashes.ToString(), null, 0),
             ("COMBOS (2+ HITS)", "combos", p => p.Combos.ToString(), p => p.Combos, 1),
-            ("BEST COMBO", "combos", p => p.BestHits == 0 ? "-" : $"{p.BestHits} hits, {p.BestDamage:0}", p => p.BestHits * 1000 + p.BestDamage, 1),
+            (Localization.Text("BEST COMBO"), "combos", p => p.BestHits == 0 ? "-" : $"{p.BestHits} hits, {p.BestDamage:0}", p => p.BestHits * 1000 + p.BestDamage, 1),
         };
         rows = rows.Where(r => !stats.Unknown.Contains(r.Field) && (stats.CombosKnown || r.Field != "combos")).ToArray();
         var grid = new Grid { ColumnSpacing = 18, RowSpacing = 8 };
@@ -1167,7 +1167,7 @@ public sealed class ReplaysPage : UserControl
         {
             var row = rows.Length + 1;
             grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            var label = new TextBlock { Text = "DODGE DIRECTIONS", FontSize = 13, FontWeight = FontWeight.Black, Foreground = Look.Brush(Look.Dim), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 12, 0, 0) };
+            var label = new TextBlock { Text = Localization.Text("DODGE DIRECTIONS"), FontSize = 13, FontWeight = FontWeight.Black, Foreground = Look.Brush(Look.Dim), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 12, 0, 0) };
             Grid.SetRow(label, row);
             grid.Children.Add(label);
             for (var c = 0; c < players.Count; c++)
@@ -1183,10 +1183,10 @@ public sealed class ReplaysPage : UserControl
         {
             Spacing = 14,
             Children = { grid, Capped(Dim((stats.CombosKnown
-                ? $"Match length {Clock(stats.LengthMs)}. The numbers come from the game itself. A combo is hits landed while the target is still in hitstun. The best in each row is in teal."
-                : $"Match length {Clock(stats.LengthMs)}. The numbers come from the version of Brawlhalla that made this replay. Combos aren't counted for old versions yet. The best in each row is in teal.")
-                + (stats.Unknown.Count > 0 ? " Stats this version of Brawlhalla didn't count yet are left out." : "")
-                + (diverges is { } at ? $" From {Clock(at)} on, the replay plays out differently from the real match. That happens when it was played with Excalibur mods. These numbers follow the replay, not the real match." : "")), FooterWidth) },
+                ? Localization.Format($"Match length {Clock(stats.LengthMs)}. The numbers come from the game itself. A combo is hits landed while the target is still in hitstun. The best in each row is in teal.")
+                : Localization.Format($"Match length {Clock(stats.LengthMs)}. The numbers come from the version of Brawlhalla that made this replay. Combos aren't counted for old versions yet. The best in each row is in teal."))
+                + (stats.Unknown.Count > 0 ? Localization.Text(" Stats this version of Brawlhalla didn't count yet are left out.") : "")
+                + (diverges is { } at ? Localization.Format($" From {Clock(at)} on, the replay plays out differently from the real match. That happens when it was played with Excalibur mods. These numbers follow the replay, not the real match.") : "")), FooterWidth) },
         };
     }
 
@@ -1213,7 +1213,7 @@ public sealed class ReplaysPage : UserControl
                 Width = cell - 2, Height = cell - 2, Margin = new Thickness(1), Background = new SolidColorBrush(fill), CornerRadius = new CornerRadius(3),
                 Child = new TextBlock { Text = grid[k].ToString(), FontSize = Math.Max(11, cell * 0.3), FontWeight = FontWeight.Black, Foreground = Look.Brush(Look.Text), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
             };
-            ToolTip.SetTip(box, new[] { "Up-left", "Up", "Up-right", "Left", "No direction", "Right", "Down-left", "Down", "Down-right" }[k] + ": " + grid[k]);
+            ToolTip.SetTip(box, new[] { Localization.Text("Up-left"), Localization.Text("Up"), Localization.Text("Up-right"), Localization.Text("Left"), Localization.Text("No direction"), Localization.Text("Right"), Localization.Text("Down-left"), Localization.Text("Down"), Localization.Text("Down-right") }[k] + ": " + grid[k]);
             Grid.SetRow(box, k / 3);
             Grid.SetColumn(box, k % 3);
             view.Children.Add(box);
@@ -1277,7 +1277,7 @@ public sealed class ReplaysPage : UserControl
             });
             var shown = p.Attacks.Where(a => a.Damage > 0 || a.Hits > 0).ToList();
             var most = shown.Select(a => a.Damage).DefaultIfEmpty(1).Max();
-            if (shown.Count == 0) stack.Children.Add(Dim("No hits."));
+            if (shown.Count == 0) stack.Children.Add(Dim(Localization.Text("No hits.")));
             foreach (var a in shown)
             {
                 var icon = new Image { Width = 28, Height = 28 };
@@ -1294,7 +1294,7 @@ public sealed class ReplaysPage : UserControl
                         },
                         new TextBlock
                         {
-                            Text = Math.Floor(a.Damage) + " damage, " + a.Hits + (a.Hits == 1 ? " hit" : " hits") + (a.Kos > 0 ? ", " + a.Kos + " KO" : "") + (a.Uses > 0 ? "  (used " + a.Uses + "x)" : ""),
+                            Text = Math.Floor(a.Damage) + Localization.Text(" damage, ") + a.Hits + (a.Hits == 1 ? Localization.Text(" hit") : Localization.Text(" hits")) + (a.Kos > 0 ? ", " + a.Kos + " KO" : "") + (a.Uses > 0 ? Localization.Text("  (used ") + a.Uses + "x)" : ""),
                             FontSize = 11.5, Foreground = Look.Brush(Look.Dim),
                         },
                         DamageBar(a.Damage, most, colour, ""),
@@ -1339,10 +1339,10 @@ public sealed class ReplaysPage : UserControl
 
     static string? Recycle(string path)
     {
-        if (!OperatingSystem.IsWindows()) return "Deleting only works on Windows.";
+        if (!OperatingSystem.IsWindows()) return Localization.Text("Deleting only works on Windows.");
         var op = new ShFileOp { Func = 3, From = path + "\0\0", Flags = 0x0040 | 0x0010 | 0x0004 | 0x0400 };
         var code = SHFileOperationW(ref op);
-        return code == 0 && !op.Aborted ? null : "Couldn't move it to the Recycle Bin. Error code " + code + ".";
+        return code == 0 && !op.Aborted ? null : Localization.Text("Couldn't move it to the Recycle Bin. Error code ") + code + ".";
     }
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]

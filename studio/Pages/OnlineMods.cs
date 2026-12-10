@@ -9,10 +9,10 @@ namespace ExcaliburStudio;
 
 public sealed partial class OnlinePage
 {
-    static readonly string[] ModKinds = ["All", "Featured", "Packs", "Modes", "Legends", "Skins", "Weapons", "Avatars", "Emotes", "Maps", "Map art", "Music", "Other"];
+    static readonly string[] ModKinds = [Localization.Text("All"), Localization.Text("Featured"), "Packs", "Modes", "Legends", "Skins", "Weapons", "Avatars", "Emotes", "Maps", Localization.Text("Map art"), Localization.Text("Music"), "Other"];
 
     string modPane = "community";
-    string modKind = "All", modSearch = "";
+    string modKind = Localization.Text("All"), modSearch = "";
     ModListing? library;
     JsonObject? modOpen;
     readonly HashSet<string> getting = [], sending = [], previewing = [];
@@ -49,11 +49,11 @@ public sealed partial class OnlinePage
             b.Padding = new Thickness(12, 6);
             return b;
         }
-        var all = Pane("Community", Look.Folder, "community");
-        var collections = Pane("Collections", Look.Tag, "collections");
+        var all = Pane(Localization.Text("Community"), Look.Folder, "community");
+        var collections = Pane(Localization.Text("Collections"), Look.Tag, "collections");
         var following = Pane("Following", Look.Eye, "following");
-        var mineButton = Pane("Your uploads", Look.Download, "mine");
-        var key = Field("", "mod key like ABCD-2345", 190);
+        var mineButton = Pane(Localization.Text("Your uploads"), Look.Download, "mine");
+        var key = Field("", Localization.Text("mod key like ABCD-2345"), 190);
         void Find()
         {
             if (key.Text?.Trim() is { Length: > 0 } k) _ = ByKey(k);
@@ -62,7 +62,7 @@ public sealed partial class OnlinePage
         return new WrapPanel
         {
             ItemSpacing = 6, LineSpacing = 6,
-            Children = { all, collections, following, mineButton, key, Look.Secondary("Find", Look.Eye, Find), Look.Secondary("Refresh", Look.Refresh, () => { library = null; shelf = null; previews.Clear(); Show("mods"); }) },
+            Children = { all, collections, following, mineButton, key, Look.Secondary(Localization.Text("Find"), Look.Eye, Find), Look.Secondary(Localization.Text("Refresh"), Look.Refresh, () => { library = null; shelf = null; previews.Clear(); Show("mods"); }) },
         };
     }
 
@@ -78,7 +78,7 @@ public sealed partial class OnlinePage
         stack.Children.Add(ModBar());
         if (got == null || got.Error != null)
         {
-            stack.Children.Add(Note(got?.Error ?? "The server didn't answer."));
+            stack.Children.Add(Note(got?.Error ?? Localization.Text("The server didn't answer.")));
             Put(stack);
             return;
         }
@@ -113,12 +113,12 @@ public sealed partial class OnlinePage
                 Cell(string.Join(", ", (m["kinds"] as JsonArray ?? []).Select(k => OnlineService.Text(k) ?? "")), dim: true),
                 Cell($"{(OnlineService.Bool(m["liked"]) ? "♥" : "♡")} {OnlineService.Num(m["likes"]) ?? 0:0}", dim: true),
                 Cell(Size(OnlineService.Num(m["size"]) ?? 0), dim: true),
-                Cell(have switch { Have.Installed => "Installed", Have.Other => "Other version installed", _ => "" }, 12, true));
+                Cell(have switch { Have.Installed => Localization.Text("Installed"), Have.Other => Localization.Text("Other version installed"), _ => "" }, 12, true));
             list.Children.Add(Clickable(row, () => { modOpen = m; modFrom = got; Show("mods"); }));
         }
         if (mods.Count == 0)
-            list.Children.Add(Note(modKind == "Featured" && modSearch.Length == 0 ? "No mods are featured yet."
-                : modSearch.Length > 0 || modKind != "All" ? "No shared mod matches." : "Nobody has shared a mod on this server yet."));
+            list.Children.Add(Note(modKind == "Featured" && modSearch.Length == 0 ? Localization.Text("No mods are featured yet.")
+                : modSearch.Length > 0 || modKind != "All" ? Localization.Text("No shared mod matches.") : Localization.Text("Nobody has shared a mod on this server yet.")));
         stack.Children.Add(Panel(list));
         Put(stack);
     }
@@ -128,7 +128,7 @@ public sealed partial class OnlinePage
         var note = OnlineService.Text(m["featured_note"]);
         return new TextBlock
         {
-            Text = "★ FEATURED" + (note is { Length: > 0 } ? " · " + note : ""), FontSize = size, FontWeight = FontWeight.SemiBold,
+            Text = Localization.Text("★ FEATURED") + (note is { Length: > 0 } ? " · " + note : ""), FontSize = size, FontWeight = FontWeight.SemiBold,
             Foreground = Look.Brush(Look.Accent), TextWrapping = TextWrapping.Wrap,
         };
     }
@@ -137,7 +137,7 @@ public sealed partial class OnlinePage
     {
         if (m["pack"] is not JsonObject pack) return null;
         var count = (int)(OnlineService.Num(pack["count"]) ?? 0);
-        return $"Modpack of {count} mod{(count == 1 ? "" : "s")}" + (OnlineService.Bool(pack["rooms"]) ? " · required in rooms" : "");
+        return Localization.Format($"Modpack of {count} mod{(count == 1 ? "" : "s")}") + (OnlineService.Bool(pack["rooms"]) ? Localization.Text(" · required in rooms") : "");
     }
 
     static Border PackBox(JsonObject pack)
@@ -145,7 +145,7 @@ public sealed partial class OnlinePage
         var count = (int)(OnlineService.Num(pack["count"]) ?? 0);
         var members = (pack["mods"] as JsonArray ?? []).OfType<JsonObject>().ToList();
         var list = new StackPanel { Spacing = 4 };
-        list.Children.Add(Cell($"Modpack of {count} mod{(count == 1 ? "" : "s")}, loaded in this order", weight: FontWeight.SemiBold));
+        list.Children.Add(Cell(Localization.Format($"Modpack of {count} mod{(count == 1 ? "" : "s")}, loaded in this order"), weight: FontWeight.SemiBold));
         var n = 0;
         foreach (var member in members)
         {
@@ -154,16 +154,16 @@ public sealed partial class OnlinePage
             var title = OnlineService.Text(member["name"]) ?? OnlineService.Text(member["id"]) ?? "Mod";
             var kinds = string.Join(", ", (member["kinds"] as JsonArray ?? []).Select(k => OnlineService.Text(k) ?? ""));
             var line = $"{n}. {title}" + (OnlineService.Text(member["version"]) is { Length: > 0 } v ? " " + v : "")
-                + (missing ? " · missing from the pack" : kinds == "Packs" ? " · a pack inside a pack" : kinds.Length > 0 ? " · " + kinds : "");
+                + (missing ? Localization.Text(" · missing from the pack") : kinds == "Packs" ? Localization.Text(" · a pack inside a pack") : kinds.Length > 0 ? " · " + kinds : "");
             list.Children.Add(Cell(line, 13, dim: !missing));
         }
-        if (count > members.Count) list.Children.Add(Cell($"and {count - members.Count} more", 12.5, true));
+        if (count > members.Count) list.Children.Add(Cell(Localization.Format($"and {count - members.Count} more"), 12.5, true));
         list.Children.Add(Wrapped(Cell(OnlineService.Bool(pack["rooms"])
-            ? "Required in rooms. Everyone in the room needs this exact version, and queues won't take it because it counts as a gameplay mod."
-            : "Not required in rooms. Only the gameplay mods in it have to match online.", 12.5, true)));
+            ? Localization.Text("Required in rooms. Everyone in the room needs this exact version, and queues won't take it because it counts as a gameplay mod.")
+            : Localization.Text("Not required in rooms. Only the gameplay mods in it have to match online."), 12.5, true)));
         if (OnlineService.Num(pack["broken"]) is > 0)
-            list.Children.Add(Wrapped(Cell("The game won't load this pack because one of its mods is missing or is a pack itself.", 12.5, weight: FontWeight.SemiBold)));
-        list.Children.Add(Wrapped(Cell("You get the whole pack, and its mods turn on and off together.", 12.5, true)));
+            list.Children.Add(Wrapped(Cell(Localization.Text("The game won't load this pack because one of its mods is missing or is a pack itself."), 12.5, weight: FontWeight.SemiBold)));
+        list.Children.Add(Wrapped(Cell(Localization.Text("You get the whole pack, and its mods turn on and off together."), 12.5, true)));
         return Panel(list);
     }
 
@@ -182,7 +182,7 @@ public sealed partial class OnlinePage
         stack.Children.Add(new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 12,
-            Children = { Look.Link(modPane == "community" ? "All mods" : "Back", Look.Folder, () => { modOpen = null; Show("mods"); }), Cell(name + " " + (OnlineService.Text(m["version"]) ?? ""), 22, weight: FontWeight.Bold) },
+            Children = { Look.Link(modPane == "community" ? Localization.Text("All mods") : Localization.Text("Back"), Look.Folder, () => { modOpen = null; Show("mods"); }), Cell(name + " " + (OnlineService.Text(m["version"]) ?? ""), 22, weight: FontWeight.Bold) },
         });
         var facts = new List<string>();
         if (OnlineService.Text(m["author"]) is { } author) facts.Add("by " + author);
@@ -209,7 +209,7 @@ public sealed partial class OnlinePage
             }
             else
             {
-                stack.Children.Add(Cell("Loading the picture...", 12, true));
+                stack.Children.Add(Cell(Localization.Text("Loading the picture..."), 12, true));
                 _ = LoadPreview(m, from, entry);
             }
         }
@@ -217,17 +217,17 @@ public sealed partial class OnlinePage
             stack.Children.Add(new TextBlock { Text = about, FontSize = 13.5, Foreground = Look.Brush(Look.Text), TextWrapping = TextWrapping.Wrap });
         var have = HaveOf(m);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        if (have == Have.Installed) buttons.Children.Add(Cell("Installed in your game.", weight: FontWeight.SemiBold));
+        if (have == Have.Installed) buttons.Children.Add(Cell(Localization.Text("Installed in your game."), weight: FontWeight.SemiBold));
         else if (from != null && entry.Length > 0 && hooks.Install != null)
         {
-            var get = Look.Primary(getting.Contains(entry) ? "Downloading..." : have == Have.Other ? "Replace yours with this one" : "Get it", Look.Download, () => _ = GetMod(m, from));
+            var get = Look.Primary(getting.Contains(entry) ? "Downloading..." : have == Have.Other ? Localization.Text("Replace yours with this one") : Localization.Text("Get it"), Look.Download, () => _ = GetMod(m, from));
             get.IsEnabled = !getting.Contains(entry);
             buttons.Children.Add(get);
         }
         if (OnlineService.Text(m["id"]) is { } modId && from?.Type == ExcaliburClient.Library && data.SignedIn)
         {
             var liked = OnlineService.Bool(m["liked"]);
-            buttons.Children.Add(Look.Secondary(liked ? "Unlike" : "Like", Look.Check, () => _ = Like(modId, !liked)));
+            buttons.Children.Add(Look.Secondary(liked ? Localization.Text("Unlike") : Localization.Text("Like"), Look.Check, () => _ = Like(modId, !liked)));
         }
         stack.Children.Add(buttons);
         if (from?.Type is ExcaliburClient.Library or ExcaliburClient.WorkshopShelf && OnlineService.Text(m["id"]) is { } listedId)
@@ -237,8 +237,8 @@ public sealed partial class OnlinePage
         stack.Children.Add(new TextBlock
         {
             Text = have == Have.Other
-                ? "You have another version of this mod. Yours moves to the replaced mods on the Mods page, so nothing gets deleted."
-                : "It goes in your mods folder and stays up to date, like mods from the game's Community tab. Mods load when the game starts.",
+                ? Localization.Text("You have another version of this mod. Yours moves to the replaced mods on the Mods page, so nothing gets deleted.")
+                : Localization.Text("It goes in your mods folder and stays up to date, like mods from the game's Community tab. Mods load when the game starts."),
             FontSize = 12.5, Foreground = Look.Brush(Look.Dim), TextWrapping = TextWrapping.Wrap,
         });
         return stack;
@@ -249,7 +249,7 @@ public sealed partial class OnlinePage
         var entry = OnlineService.Text(m["entry"]) ?? "";
         if (hooks.Install == null || entry.Length == 0 || !getting.Add(entry)) return;
         var name = OnlineService.Text(m["name"]) ?? entry;
-        said.Text = "Downloading " + name + "...";
+        said.Text = Localization.Text("Downloading ") + name + "...";
         if (tab == "mods") Show("mods");
         try
         {
@@ -266,7 +266,7 @@ public sealed partial class OnlinePage
                 (bytes, problem) = await data.DownloadMod(again, entry);
             }
             var why = bytes == null ? problem : hooks.Install(entry, bytes, OnlineService.Text(m["uploader"]) ?? "");
-            said.Text = why == null ? name + " is in your mods folder. Restart the game to load it." : name + " wasn't installed: " + why + ".";
+            said.Text = why == null ? name + Localization.Text(" is in your mods folder. Restart the game to load it.") : name + Localization.Text(" wasn't installed: ") + why + ".";
         }
         finally
         {
@@ -312,7 +312,7 @@ public sealed partial class OnlinePage
             if (modOpen is { } open && OnlineService.Text(open["id"]) == modId)
                 modOpen = (next.Body?["mods"] as JsonArray ?? []).OfType<JsonObject>().FirstOrDefault(x => OnlineService.Text(x["id"]) == modId) ?? open;
         }
-        said.Text = next?.Message ?? next?.Error ?? (next == null ? "The server didn't answer." : on ? "Liked." : "Like removed.");
+        said.Text = next?.Message ?? next?.Error ?? (next == null ? Localization.Text("The server didn't answer.") : on ? Localization.Text("Liked.") : Localization.Text("Like removed."));
         Show("mods");
     }
 
@@ -320,18 +320,18 @@ public sealed partial class OnlinePage
     {
         var on = OnlineService.Bool(m["featured"]);
         var list = new StackPanel { Spacing = 6 };
-        list.Children.Add(Label("Staff pick"));
+        list.Children.Add(Label(Localization.Text("Staff pick")));
         list.Children.Add(new TextBlock
         {
             Text = on
-                ? $"Featured since {OnlineService.Text(m["featured_on"]) ?? "?"}, so it shows first on the Community tab. Feature it again to change its line or move it back to the top."
-                : "Feature puts this mod first on the Community tab with your line under its name. Up to 12 mods can be featured at once.",
+                ? Localization.Format($"Featured since {OnlineService.Text(m["featured_on"]) ?? "?"}, so it shows first on the Community tab. Feature it again to change its line or move it back to the top.")
+                : Localization.Text("Feature puts this mod first on the Community tab with your line under its name. Up to 12 mods can be featured at once."),
             FontSize = 12.5, Foreground = Look.Brush(Look.Dim), TextWrapping = TextWrapping.Wrap,
         });
-        var note = Field(OnlineService.Text(m["featured_note"]) ?? "", "optional line to show with it", 360);
+        var note = Field(OnlineService.Text(m["featured_note"]) ?? "", Localization.Text("optional line to show with it"), 360);
         note.MaxLength = 120;
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { note, Look.Secondary(on ? "Feature again" : "Feature", Look.Trophy, () => _ = Feature(modId, true, note.Text?.Trim() ?? "")) } };
-        if (on) row.Children.Add(Look.Secondary("Take off Featured", Look.Close, () => _ = Feature(modId, false, "")));
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { note, Look.Secondary(on ? Localization.Text("Feature again") : Localization.Text("Feature"), Look.Trophy, () => _ = Feature(modId, true, note.Text?.Trim() ?? "")) } };
+        if (on) row.Children.Add(Look.Secondary(Localization.Text("Take off Featured"), Look.Close, () => _ = Feature(modId, false, "")));
         list.Children.Add(row);
         return Panel(list);
     }
@@ -346,13 +346,13 @@ public sealed partial class OnlinePage
             if (modOpen is { } open && OnlineService.Text(open["id"]) == modId)
                 modOpen = (next.Body?["mods"] as JsonArray ?? []).OfType<JsonObject>().FirstOrDefault(x => OnlineService.Text(x["id"]) == modId) ?? open;
         }
-        said.Text = next?.Message ?? next?.Error ?? (next == null ? "The server didn't answer." : on ? "Featured." : "Taken off Featured.");
+        said.Text = next?.Message ?? next?.Error ?? (next == null ? Localization.Text("The server didn't answer.") : on ? Localization.Text("Featured.") : Localization.Text("Taken off Featured."));
         Show("mods");
     }
 
     async Task ByKey(string key)
     {
-        said.Text = "Looking for " + key + "...";
+        said.Text = Localization.Text("Looking for ") + key + "...";
         var got = await data.ModByKey(key);
         if (got?.Body?["mod"] is JsonObject mod)
         {
@@ -363,7 +363,7 @@ public sealed partial class OnlinePage
             Put(ModDetail(mod, got));
             return;
         }
-        said.Text = got?.Error ?? "The server didn't answer.";
+        said.Text = got?.Error ?? Localization.Text("The server didn't answer.");
     }
 
     ModListing? modFrom;
@@ -377,16 +377,16 @@ public sealed partial class OnlinePage
         if (got?.Message is { } msg) said.Text = msg;
         if (got == null || got.Error != null)
         {
-            stack.Children.Add(Note(got?.Error ?? "The server didn't answer."));
+            stack.Children.Add(Note(got?.Error ?? Localization.Text("The server didn't answer.")));
             Put(stack);
             return;
         }
         var b = got.Body!;
-        stack.Children.Add(Cell($"{OnlineService.Num(b["used"]) ?? 0:0} of {OnlineService.Num(b["max"]) ?? 0:0} mods, {Size(OnlineService.Num(b["bytes"]) ?? 0)} of {Size(OnlineService.Num(b["max_bytes"]) ?? 0)} on this server.", 12.5, true));
+        stack.Children.Add(Cell(Localization.Format($"{OnlineService.Num(b["used"]) ?? 0:0} of {OnlineService.Num(b["max"]) ?? 0:0} mods, {Size(OnlineService.Num(b["bytes"]) ?? 0)} of {Size(OnlineService.Num(b["max_bytes"]) ?? 0)} on this server."), 12.5, true));
         var stats = b["stats"]?["mods"] as JsonObject;
         if (UploadTotals(b["stats"] as JsonObject) is { } totals) stack.Children.Add(Cell(totals, 13, weight: FontWeight.SemiBold));
         var list = new StackPanel { Spacing = 2 };
-        list.Children.Add(Head("*,100,140,220", "MOD", "KEY", "SHOWN TO", ""));
+        list.Children.Add(Head("*,100,140,220", "MOD", "KEY", Localization.Text("SHOWN TO"), ""));
         var rows = (b["mods"] as JsonArray ?? []).OfType<JsonObject>().ToList();
         var counted = new HashSet<string>(StringComparer.Ordinal);
         foreach (var m in rows)
@@ -394,11 +394,11 @@ public sealed partial class OnlinePage
             var pid = OnlineService.Text(m["pid"]) ?? "";
             var vis = OnlineService.Text(m["visibility"]) ?? "private";
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
-            if (vis is "private" or "rejected") buttons.Children.Add(Look.Link("Make public", Look.Eye, () => _ = SetUpload(pid, "public")));
-            if (vis is "public" or "review") buttons.Children.Add(Look.Link("Make private", Look.Close, () => _ = SetUpload(pid, "private")));
-            buttons.Children.Add(Look.Link("Delete", Look.Trash, () => { if (Confirmed("delete" + pid, "Click Delete again to take it off the server.")) _ = SetUpload(pid, "delete"); }));
+            if (vis is "private" or "rejected") buttons.Children.Add(Look.Link(Localization.Text("Make public"), Look.Eye, () => _ = SetUpload(pid, "public")));
+            if (vis is "public" or "review") buttons.Children.Add(Look.Link(Localization.Text("Make private"), Look.Close, () => _ = SetUpload(pid, "private")));
+            buttons.Children.Add(Look.Link(Localization.Text("Delete"), Look.Trash, () => { if (Confirmed("delete" + pid, Localization.Text("Click Delete again to take it off the server."))) _ = SetUpload(pid, "delete"); }));
             var title = new StackPanel { Spacing = 1, Children = { Cell($"{OnlineService.Text(m["name"]) ?? "Mod"} {OnlineService.Text(m["version"]) ?? ""}", weight: FontWeight.SemiBold) } };
-            if (OnlineService.Text(m["review_note"]) is { } note) title.Children.Add(Cell("Review: " + note, 12, true));
+            if (OnlineService.Text(m["review_note"]) is { } note) title.Children.Add(Cell(Localization.Text("Review: ") + note, 12, true));
             if (OnlineService.Text(m["id"]) is { } statId && counted.Add(statId) && stats?[statId] is JsonObject one)
                 title.Children.Add(Wrapped(Cell(UploadLine(one, OnlineService.Num(b["stats"]?["of"]) ?? 0), 12, true)));
             list.Children.Add(new Border
@@ -407,12 +407,12 @@ public sealed partial class OnlinePage
                 Child = Row("*,100,140,220", title, Cell(OnlineService.Text(m["key"]) ?? "", dim: true),
                     Cell(vis switch
                     {
-                        "public" => OnlineService.Bool(b["stats"]?["mods"]?[OnlineService.Text(m["id"]) ?? ""]?["featured"]) ? "everyone, ★ featured" : "everyone",
-                        "review" => "waiting for review", "rejected" => "refused", _ => "anyone with the key",
+                        "public" => OnlineService.Bool(b["stats"]?["mods"]?[OnlineService.Text(m["id"]) ?? ""]?["featured"]) ? Localization.Text("everyone, ★ featured") : Localization.Text("everyone"),
+                        "review" => Localization.Text("waiting for review"), "rejected" => Localization.Text("refused"), _ => Localization.Text("anyone with the key"),
                     }, dim: true), buttons),
             });
         }
-        if (rows.Count == 0) list.Children.Add(Note("You haven't put a mod on this server yet."));
+        if (rows.Count == 0) list.Children.Add(Note(Localization.Text("You haven't put a mod on this server yet.")));
         stack.Children.Add(Panel(list));
         if (hooks.LocalMods?.Invoke() is { Count: > 0 } local) stack.Children.Add(SendList(local, rows));
         if (OnlineService.Bool(b["reviewer"])) stack.Children.Add(ReviewQueue((b["review"] as JsonArray ?? []).OfType<JsonObject>().ToList(), got));
@@ -427,9 +427,9 @@ public sealed partial class OnlinePage
     {
         var week = Week(one["got_days"]);
         var place = OnlineService.Num(one["place"]) ?? 0;
-        return Count(OnlineService.Num(one["downloads"]) ?? 0, "download", "downloads") + (week > 0 ? $" (+{week:#,0} this week)" : "")
+        return Count(OnlineService.Num(one["downloads"]) ?? 0, "download", "downloads") + (week > 0 ? Localization.Format($" (+{week:#,0} this week)") : "")
             + " · " + Count(OnlineService.Num(one["likes"]) ?? 0, "like", "likes")
-            + (place > 0 ? $" · #{place:0} of {of:0} on the Community tab" : "");
+            + (place > 0 ? Localization.Format($" · #{place:0} of {of:0} on the Community tab") : "");
     }
 
     static string? UploadTotals(JsonObject? stats)
@@ -439,18 +439,18 @@ public sealed partial class OnlinePage
         var downloads = all.Sum(o => OnlineService.Num(o["downloads"]) ?? 0);
         var week = all.Sum(o => Week(o["got_days"]));
         var likes = all.Sum(o => OnlineService.Num(o["likes"]) ?? 0);
-        var line = "Your mods: " + Count(downloads, "download", "downloads") + (week > 0 ? $" (+{week:#,0} this week)" : "") + ", " + Count(likes, "like", "likes");
-        if (OnlineService.Num(stats["followers"]) is { } followers) line += " · " + (followers == 1 ? "1 player follows you" : $"{followers:#,0} players follow you");
+        var line = Localization.Text("Your mods: ") + Count(downloads, "download", "downloads") + (week > 0 ? Localization.Format($" (+{week:#,0} this week)") : "") + ", " + Count(likes, "like", "likes");
+        if (OnlineService.Num(stats["followers"]) is { } followers) line += " · " + (followers == 1 ? Localization.Text("1 player follows you") : $"{followers:#,0} players follow you");
         return line + ".";
     }
 
     Control ReviewQueue(List<JsonObject> queue, ModListing from)
     {
         var list = new StackPanel { Spacing = 8 };
-        list.Children.Add(Label($"Waiting for review ({queue.Count})"));
+        list.Children.Add(Label(Localization.Format($"Waiting for review ({queue.Count})")));
         list.Children.Add(new TextBlock
         {
-            Text = "Approve puts a mod on the Community tab for everyone. Reject keeps it off and sends the uploader your note.",
+            Text = Localization.Text("Approve puts a mod on the Community tab for everyone. Reject keeps it off and sends the uploader your note."),
             FontSize = 12.5, Foreground = Look.Brush(Look.Dim), TextWrapping = TextWrapping.Wrap,
         });
         foreach (var m in queue)
@@ -478,31 +478,31 @@ public sealed partial class OnlinePage
             if (m["file_list"] is JsonArray files && files.Count > 0)
                 card.Children.Add(new TextBlock
                 {
-                    Text = "Files: " + string.Join(", ", files.Select(f => OnlineService.Text(f) ?? "")) + (OnlineService.Num(m["files"]) > files.Count ? ", ..." : ""),
+                    Text = Localization.Text("Files: ") + string.Join(", ", files.Select(f => OnlineService.Text(f) ?? "")) + (OnlineService.Num(m["files"]) > files.Count ? ", ..." : ""),
                     FontSize = 12, Foreground = Look.Brush(Look.Dim), TextWrapping = TextWrapping.Wrap,
                 });
-            if (OnlineService.Text(m["sha256"]) is { } sha) card.Children.Add(Cell("sha256 " + sha, 11, true));
-            var note = Field("", "note for the uploader if you reject it", 360);
+            if (OnlineService.Text(m["sha256"]) is { } sha) card.Children.Add(Cell(Localization.Text("sha256 ") + sha, 11, true));
+            var note = Field("", Localization.Text("note for the uploader if you reject it"), 360);
             card.Children.Add(new StackPanel
             {
                 Orientation = Orientation.Horizontal, Spacing = 8,
                 Children =
                 {
                     note,
-                    Look.Secondary("Approve", Look.Check, () => _ = Review(pid, true, note.Text?.Trim() ?? "")),
-                    Look.Secondary("Reject", Look.Close, () => { if (Confirmed("reject" + pid, "Click Reject again to keep it off the Community tab. The uploader sees your note.")) _ = Review(pid, false, note.Text?.Trim() ?? ""); }),
+                    Look.Secondary(Localization.Text("Approve"), Look.Check, () => _ = Review(pid, true, note.Text?.Trim() ?? "")),
+                    Look.Secondary(Localization.Text("Reject"), Look.Close, () => { if (Confirmed("reject" + pid, Localization.Text("Click Reject again to keep it off the Community tab. The uploader sees your note."))) _ = Review(pid, false, note.Text?.Trim() ?? ""); }),
                 },
             });
             list.Children.Add(new Border { Background = Look.Brush(Look.Raised), CornerRadius = new CornerRadius(10), Padding = new Thickness(14, 10), Child = card });
         }
-        if (queue.Count == 0) list.Children.Add(Note("Nothing is waiting for review."));
+        if (queue.Count == 0) list.Children.Add(Note(Localization.Text("Nothing is waiting for review.")));
         return Panel(list);
     }
 
     async Task Review(string pid, bool approve, string note)
     {
         var next = await data.ReviewMod(pid, approve, note);
-        said.Text = next?.Message ?? next?.Error ?? (next == null ? "The server didn't answer." : approve ? "Approved." : "Rejected.");
+        said.Text = next?.Message ?? next?.Error ?? (next == null ? Localization.Text("The server didn't answer.") : approve ? Localization.Text("Approved.") : Localization.Text("Rejected."));
         library = null;
         if (tab == "mods") Show("mods");
     }
@@ -510,27 +510,27 @@ public sealed partial class OnlinePage
     Control SendList(IReadOnlyList<ModInfo> local, List<JsonObject> onServer)
     {
         var list = new StackPanel { Spacing = 2 };
-        list.Children.Add(Label("Send a mod from your game"));
+        list.Children.Add(Label(Localization.Text("Send a mod from your game")));
         list.Children.Add(new TextBlock
         {
-            Text = "Only send mods you made or are allowed to share. Send keeps it private to people with its key, and Send for review asks to put it on the Community tab.",
+            Text = Localization.Text("Only send mods you made or are allowed to share. Send keeps it private to people with its key, and Send for review asks to put it on the Community tab."),
             FontSize = 12.5, Foreground = Look.Brush(Look.Dim), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6),
         });
-        list.Children.Add(Head("*,170,240", "MOD", "ON THE SERVER", ""));
+        list.Children.Add(Head("*,170,240", "MOD", Localization.Text("ON THE SERVER"), ""));
         foreach (var mod in local.Where(m => m.InPack == null))
         {
             var copy = mod.Identity == null ? null : onServer.FirstOrDefault(r => OnlineService.Text(r["entry"]) == mod.Identity);
             var older = copy == null && mod.Id != null && onServer.Any(r => OnlineService.Text(r["id"]) == mod.Id);
             var where = copy != null
-                ? (OnlineService.Text(copy["visibility"]) switch { "public" => "yes, for everyone", "review" => "yes, waiting for review", "rejected" => "yes, refused", _ => "yes, with its key" })
-                : older ? "another version" : "";
+                ? (OnlineService.Text(copy["visibility"]) switch { "public" => Localization.Text("yes, for everyone"), "review" => Localization.Text("yes, waiting for review"), "rejected" => "yes, refused", _ => Localization.Text("yes, with its key") })
+                : older ? Localization.Text("another version") : "";
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
             if (mod.Problem != null) buttons.Children.Add(Cell(mod.Problem, 12, true));
             else if (sending.Contains(mod.Path)) buttons.Children.Add(Cell("Sending...", 12, true));
             else if (copy == null)
             {
-                buttons.Children.Add(Look.Link("Send", Look.Download, () => _ = SendMod(mod, false)));
-                buttons.Children.Add(Look.Link("Send for review", Look.Eye, () => _ = SendMod(mod, true)));
+                buttons.Children.Add(Look.Link(Localization.Text("Send"), Look.Download, () => _ = SendMod(mod, false)));
+                buttons.Children.Add(Look.Link(Localization.Text("Send for review"), Look.Eye, () => _ = SendMod(mod, true)));
             }
             var title = new StackPanel { Spacing = 1, Children = { Cell($"{mod.Name} {mod.Version}", weight: FontWeight.SemiBold), Cell(mod.Folder, 12, true) } };
             list.Children.Add(new Border { Padding = new Thickness(8, 4), Child = Row("*,170,240", title, Cell(where, dim: true), buttons) });
@@ -541,30 +541,30 @@ public sealed partial class OnlinePage
     async Task SendMod(ModInfo mod, bool makePublic)
     {
         if (!sending.Add(mod.Path)) return;
-        said.Text = "Packing " + mod.Name + "...";
+        said.Text = Localization.Text("Packing ") + mod.Name + "...";
         if (tab == "mods" && modPane == "mine") Show("mods");
         try
         {
             var up = await Task.Run(() => ModPackage.ForUpload(mod.Path));
             if (up.Problem != null || up.Entry == null || up.Package == null)
             {
-                said.Text = mod.Name + " wasn't sent: " + (up.Problem ?? "it couldn't be packed") + ".";
+                said.Text = mod.Name + Localization.Text(" wasn't sent: ") + (up.Problem ?? Localization.Text("it couldn't be packed")) + ".";
                 return;
             }
-            said.Text = "Asking the server to take " + mod.Name + "...";
+            said.Text = Localization.Text("Asking the server to take ") + mod.Name + "...";
             var answer = await data.ShareMod(up.Entry, makePublic);
             if (answer?.Upload is not { } request || !request.Entries.Contains(up.Entry))
             {
                 said.Text = answer?.Mine?.Message ?? answer?.Mine?.Error
-                    ?? "The server didn't take " + mod.Name + ". It may already have this version, or you sent it in the last two minutes.";
+                    ?? Localization.Text("The server didn't take ") + mod.Name + Localization.Text(". It may already have this version, or you sent it in the last two minutes.");
                 return;
             }
-            said.Text = $"Sending {mod.Name} ({Size(up.Package.Length)})...";
+            said.Text = Localization.Format($"Sending {mod.Name} ({Size(up.Package.Length)})...");
             var why = await data.UploadMod(request, up.Entry, up.Package);
-            var left = up.LeftOut.Count > 0 ? " Skipped names the server doesn't allow: " + string.Join(", ", up.LeftOut.Take(5)) + (up.LeftOut.Count > 5 ? ", ..." : "") + "." : "";
+            var left = up.LeftOut.Count > 0 ? Localization.Text(" Skipped names the server doesn't allow: ") + string.Join(", ", up.LeftOut.Take(5)) + (up.LeftOut.Count > 5 ? ", ..." : "") + "." : "";
             said.Text = why != null
-                ? mod.Name + " wasn't sent: " + why + "."
-                : (makePublic ? mod.Name + " is on the server. It shows on the Community tab once a reviewer approves it." : mod.Name + " is on the server. Share its key below so people can get it.") + left;
+                ? mod.Name + Localization.Text(" wasn't sent: ") + why + "."
+                : (makePublic ? mod.Name + Localization.Text(" is on the server. It shows on the Community tab once a reviewer approves it.") : mod.Name + Localization.Text(" is on the server. Share its key below so people can get it.")) + left;
         }
         finally
         {
@@ -576,7 +576,7 @@ public sealed partial class OnlinePage
     async Task SetUpload(string pid, string action)
     {
         var next = await data.SetMod(pid, action);
-        said.Text = next?.Message ?? next?.Error ?? (next == null ? "The server didn't answer." : "Done.");
+        said.Text = next?.Message ?? next?.Error ?? (next == null ? Localization.Text("The server didn't answer.") : Localization.Text("Done."));
         Show("mods");
     }
 }

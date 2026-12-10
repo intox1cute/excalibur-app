@@ -113,7 +113,7 @@ public sealed class EngineKit(Project project)
                    || ((string?)ReadMarker(game)?["stub_sha256"] is { } hash && File.Exists(exe) && FileSha256(exe) == hash);
         if (!stub) return exe;
         return new[] { EngineDir(game), game }.Select(d => Path.Combine(d, "Brawlhalla.exe.excalibur-original")).FirstOrDefault(File.Exists)
-               ?? throw new InvalidOperationException("Brawlhalla's own Brawlhalla.exe is missing. Verify the game files in Steam, then try again.");
+               ?? throw new InvalidOperationException(Localization.Text("Brawlhalla's own Brawlhalla.exe is missing. Verify the game files in Steam, then try again."));
     }
 
     static bool SameFolder(string a, string b) =>
@@ -265,14 +265,14 @@ public sealed class EngineKit(Project project)
     {
         if (game == null || list == null) return null;
         if (GameFiles.Differences(game, list) is not { } differ)
-            return "Can't read Brawlhalla's files. Close anything that has them open, like an antivirus scan, and try again.";
+            return Localization.Text("Can't read Brawlhalla's files. Close anything that has them open, like an antivirus scan, and try again.");
         var core = differ.Where(GameFiles.Core).ToList();
         if (core.Count > 0)
-            return $"Brawlhalla's game code doesn't match this release. Changed: {GameFiles.Describe(core)}. "
-                   + "If Steam just updated, a new release is coming soon. If not, verify the game files in Steam.";
+            return Localization.Format($"Brawlhalla's game code doesn't match this release. Changed: {GameFiles.Describe(core)}. ")
+                   + Localization.Text("If Steam just updated, a new release is coming soon. If not, verify the game files in Steam.");
         return differ.Count > 0
-            ? $"These files don't match Steam's, maybe from a mod or a skipped update: {GameFiles.Describe(differ)}. "
-              + "The build skips them. If they look wrong in game, verify the game files in Steam."
+            ? Localization.Format($"These files don't match Steam's, maybe from a mod or a skipped update: {GameFiles.Describe(differ)}. ")
+              + Localization.Text("The build skips them. If they look wrong in game, verify the game files in Steam.")
             : null;
     }
 
@@ -292,7 +292,7 @@ public sealed class EngineKit(Project project)
         try { await Task.Run(() => Unpack(file, folder), cancel); }
         catch (UnauthorizedAccessException)
         {
-            throw new InvalidOperationException("A file in Excalibur's kit is in use. Close Brawlhalla and anything started from the app, then try again.");
+            throw new InvalidOperationException(Localization.Text("A file in Excalibur's kit is in use. Close Brawlhalla and anything started from the app, then try again."));
         }
         finally
         {
@@ -316,10 +316,10 @@ public sealed class EngineKit(Project project)
     {
         if (FilesNote(game, official.GameFileList) is { } note) line(note);
         if (!OfficialMatches(game, official))
-            throw new InvalidOperationException("Official isn't available for this Brawlhalla version yet. It will update for it soon.");
+            throw new InvalidOperationException(Localization.Text("Official isn't available for this Brawlhalla version yet. It will update for it soon."));
         if (DownloadSize(kitRelease) > 0) await EnsureAsync(kitRelease!.Kit, Downloaded, download, unpacking, cancel);
         if (OfficialLayerRelease() != official.Name) await EnsureAsync(official.Package, OfficialLayer, download, unpacking, cancel);
-        var kit = Folder ?? throw new InvalidOperationException("The engine kit is missing. Install Excalibur first.");
+        var kit = Folder ?? throw new InvalidOperationException(Localization.Text("The engine kit is missing. Install Excalibur first."));
         var code = await RunDriverAsync(kit, ["official", "--game", game, "--work", Work, "--layer", OfficialLayer], text =>
         {
             line(text);
@@ -330,10 +330,10 @@ public sealed class EngineKit(Project project)
 
     public async Task RemoveOfficialAsync(string game, Action<string> log, bool purge = false)
     {
-        var kit = Folder ?? throw new InvalidOperationException("The engine kit is missing.");
+        var kit = Folder ?? throw new InvalidOperationException(Localization.Text("The engine kit is missing."));
         string[] args = ["uninstall-official", "--game", game, "--work", Work, .. purge ? new[] { "--purge" } : []];
         if (await RunDriverAsync(kit, args, log, CancellationToken.None) != 0)
-            throw new InvalidOperationException(lastFailure ?? "Couldn't remove it.");
+            throw new InvalidOperationException(lastFailure ?? Localization.Text("Couldn't remove it."));
     }
 
     public async Task InstallAsync(string game, Release? release, Action<double, double, long> download, Action unpacking,
@@ -341,9 +341,9 @@ public sealed class EngineKit(Project project)
     {
         if (FilesNote(game, release?.GameFileList) is { } note) line(note);
         if (!GameMatches(game, release))
-            throw new InvalidOperationException("This Brawlhalla version isn't supported yet. Excalibur will update for it soon.");
+            throw new InvalidOperationException(Localization.Text("This Brawlhalla version isn't supported yet. Excalibur will update for it soon."));
         if (DownloadSize(release) > 0) await EnsureAsync(release!.Kit, Downloaded, download, unpacking, cancel);
-        var kit = Folder ?? throw new InvalidOperationException("No Excalibur to install yet.");
+        var kit = Folder ?? throw new InvalidOperationException(Localization.Text("No Excalibur to install yet."));
         var code = await RunDriverAsync(kit, ["install", "--game", game, "--work", Work], text =>
         {
             line(text);
@@ -383,26 +383,26 @@ public sealed class EngineKit(Project project)
 
     public async Task SwapLauncherAsync(string game, bool original, Action<string> log)
     {
-        var kit = Folder ?? throw new InvalidOperationException("Excalibur's files are missing.");
+        var kit = Folder ?? throw new InvalidOperationException(Localization.Text("Excalibur's files are missing."));
         string[] args = [original ? "original" : "launcher", "--game", game, "--work", Work];
         if (await RunDriverAsync(kit, args, log, CancellationToken.None) != 0)
-            throw new InvalidOperationException(lastFailure ?? "Couldn't swap Brawlhalla.exe.");
+            throw new InvalidOperationException(lastFailure ?? Localization.Text("Couldn't swap Brawlhalla.exe."));
     }
 
     public async Task MoveEngineAsync(string game, string to, Action<string> log)
     {
-        var kit = Folder ?? throw new InvalidOperationException("Excalibur's files are missing.");
+        var kit = Folder ?? throw new InvalidOperationException(Localization.Text("Excalibur's files are missing."));
         string[] args = ["move-engine", "--game", game, "--work", Work, "--to", to];
         if (await RunDriverAsync(kit, args, log, CancellationToken.None) != 0)
-            throw new InvalidOperationException(lastFailure ?? "Couldn't move the engine folder.");
+            throw new InvalidOperationException(lastFailure ?? Localization.Text("Couldn't move the engine folder."));
     }
 
     public async Task RemoveAsync(string game, Action<string> log, bool purge = false)
     {
-        var kit = Folder ?? throw new InvalidOperationException("Excalibur's files are missing.");
+        var kit = Folder ?? throw new InvalidOperationException(Localization.Text("Excalibur's files are missing."));
         string[] args = ["uninstall", "--game", game, "--work", Work, .. purge ? new[] { "--purge" } : []];
         if (await RunDriverAsync(kit, args, log, CancellationToken.None) != 0)
-            throw new InvalidOperationException(lastFailure ?? "Couldn't remove it.");
+            throw new InvalidOperationException(lastFailure ?? Localization.Text("Couldn't remove it."));
     }
 
     public async Task RemoveEverythingAsync(string? game, Action<string> log)
@@ -481,7 +481,7 @@ public static class AppUpdate
 
     public static async Task ApplyAsync(AppRelease release, IProgress<double> progress)
     {
-        var exe = Exe ?? throw new InvalidOperationException("Not the published app.");
+        var exe = Exe ?? throw new InvalidOperationException(Localization.Text("Not the published app."));
         var dir = Path.GetDirectoryName(exe)!;
         var fresh = Path.Combine(EngineKit.Home, "downloads", "Excalibur.new.exe");
         await Releases.DownloadAsync(release.Exe, fresh, progress, CancellationToken.None);
@@ -497,8 +497,8 @@ public static class Steps
 {
     static readonly Dictionary<string, string> Short = new()
     {
-        ["checking"] = "Checking your game", ["preparing"] = "Preparing", ["reading"] = "Reading your game",
-        ["turning"] = "Converting", ["putting"] = "Putting it together", ["building"] = "Building", ["installing"] = "Installing",
+        ["checking"] = Localization.Text("Checking your game"), ["preparing"] = "Preparing", ["reading"] = Localization.Text("Reading your game"),
+        ["turning"] = "Converting", ["putting"] = Localization.Text("Putting it together"), ["building"] = "Building", ["installing"] = "Installing",
     };
 
     public static (int N, int Total, string Text)? TryParse(string line)
@@ -511,9 +511,9 @@ public static class Steps
 
     public static string Failure(string? failure)
     {
-        if (failure == null) return "It stopped without saying why. See Logs.";
-        if (failure.Contains("isn't the Brawlhalla")) return "This Brawlhalla version isn't supported yet, or its files changed. Verify them in Steam.";
-        if (failure.Contains("running from") || failure.Contains("is running")) return "Close Brawlhalla first.";
+        if (failure == null) return Localization.Text("It stopped without saying why. See Logs.");
+        if (failure.Contains("isn't the Brawlhalla")) return Localization.Text("This Brawlhalla version isn't supported yet, or its files changed. Verify them in Steam.");
+        if (failure.Contains("running from") || failure.Contains("is running")) return Localization.Text("Close Brawlhalla first.");
         var first = failure.Split('\n')[0].Trim();
         return first.Length > 160 ? first[..160] + "..." : first;
     }

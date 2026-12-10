@@ -24,7 +24,7 @@ public sealed record OnlineHooks(
 public sealed partial class OnlinePage : UserControl
 {
     static readonly (string Key, string Name)[] Ladders =
-        [("1v1", "1V1"), ("2v2", "2V2"), ("3v3", "3V3"), ("2v2team", "2V2 TEAMS"), ("legends", "BY LEGEND"), ("weapons", "BY WEAPON"), ("all", "ALL MATCHES")];
+        [("1v1", "1V1"), ("2v2", "2V2"), ("3v3", "3V3"), ("2v2team", "2V2 TEAMS"), ("legends", Localization.Text("BY LEGEND")), ("weapons", Localization.Text("BY WEAPON")), ("all", Localization.Text("ALL MATCHES"))];
     string legendName = "";
     static readonly (string Key, string Title)[] Tabs =
     [
@@ -66,12 +66,12 @@ public sealed partial class OnlinePage : UserControl
     {
         this.data = data;
         this.hooks = hooks;
-        var title = new TextBlock { Text = "ONLINE", FontSize = 34, FontWeight = FontWeight.Black, Foreground = Look.Brush(Look.Text), VerticalAlignment = VerticalAlignment.Center };
+        var title = new TextBlock { Text = Localization.Text("ONLINE"), FontSize = 34, FontWeight = FontWeight.Black, Foreground = Look.Brush(Look.Text), VerticalAlignment = VerticalAlignment.Center };
         var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Children = { account, serverBox } };
         var head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Children = { title, right } };
         Grid.SetColumn(right, 1);
         serverBox.VerticalAlignment = VerticalAlignment.Center;
-        ToolTip.SetTip(serverBox, "The server shown here. The game picks its own in its settings.");
+        ToolTip.SetTip(serverBox, Localization.Text("The server shown here. The game picks its own in its settings."));
         serverBox.SelectionChanged += (_, _) =>
         {
             if (serverBox.SelectedIndex >= 0 && serverBox.SelectedIndex < known.Count && !Same(known[serverBox.SelectedIndex], data.Server))
@@ -127,37 +127,37 @@ public sealed partial class OnlinePage : UserControl
 
     void StateChanged()
     {
-        status.Text = data.Server == null ? "No server yet. Add one from the gear on Home, or start the game once." : data.State switch
+        status.Text = data.Server == null ? Localization.Text("No server yet. Add one from the gear on Home, or start the game once.") : data.State switch
         {
-            LinkState.Online => "Connected to " + data.Server.Address + (data.Message.Length > 0 ? ". " + data.Message : ""),
-            LinkState.Connecting => "Connecting to " + data.Server.Address + "...",
-            LinkState.Waiting => "Not connected. " + (data.Message.Length > 0 ? data.Message.TrimEnd('.') + ". " : "") + "Trying again soon.",
-            LinkState.Stopped => "The server signed you out.",
-            _ => "Not connected.",
+            LinkState.Online => Localization.Text("Connected to ") + data.Server.Address + (data.Message.Length > 0 ? ". " + data.Message : ""),
+            LinkState.Connecting => Localization.Text("Connecting to ") + data.Server.Address + "...",
+            LinkState.Waiting => Localization.Text("Not connected. ") + (data.Message.Length > 0 ? data.Message.TrimEnd('.') + ". " : "") + Localization.Text("Trying again soon."),
+            LinkState.Stopped => Localization.Text("The server signed you out."),
+            _ => Localization.Text("Not connected."),
         };
         account.Children.Clear();
         if (data.State == LinkState.Online)
         {
             if (data.SignedIn)
             {
-                account.Children.Add(new TextBlock { Text = data.Account.Length > 0 ? data.Account : "Signed in", FontSize = 14, FontWeight = FontWeight.Bold, Foreground = Look.Brush(Look.Good), VerticalAlignment = VerticalAlignment.Center });
-                account.Children.Add(Look.Link("Sign out", Look.Close, () =>
+                account.Children.Add(new TextBlock { Text = data.Account.Length > 0 ? data.Account : Localization.Text("Signed in"), FontSize = 14, FontWeight = FontWeight.Bold, Foreground = Look.Brush(Look.Good), VerticalAlignment = VerticalAlignment.Center });
+                account.Children.Add(Look.Link(Localization.Text("Sign out"), Look.Close, () =>
                 {
-                    if (Confirmed("signout", "Click Sign out again to sign out here. The game stays signed in.")) _ = Relink(data.SignOut, "You're signed out of this server.");
+                    if (Confirmed("signout", Localization.Text("Click Sign out again to sign out here. The game stays signed in."))) _ = Relink(data.SignOut, Localization.Text("You're signed out of this server."));
                 }));
             }
             else
             {
-                var b = Look.Secondary(signingIn ? "Waiting for Discord..." : "Sign in with Discord", Look.Check, () => _ = SignIn());
+                var b = Look.Secondary(signingIn ? Localization.Text("Waiting for Discord...") : Localization.Text("Sign in with Discord"), Look.Check, () => _ = SignIn());
                 b.IsEnabled = !signingIn;
                 account.Children.Add(b);
                 if (!signingIn && data.GameSignInAvailable)
-                    account.Children.Add(Look.Link("Use the game's sign-in", Look.Check, () => _ = Relink(data.UseGameSignIn, "Using the game's sign-in again.")));
+                    account.Children.Add(Look.Link(Localization.Text("Use the game's sign-in"), Look.Check, () => _ = Relink(data.UseGameSignIn, Localization.Text("Using the game's sign-in again."))));
             }
         }
         else if (data.Server != null && data.State != LinkState.Connecting)
         {
-            account.Children.Add(Look.Secondary("Reconnect", Look.Refresh, data.Reconnect));
+            account.Children.Add(Look.Secondary(Localization.Text("Reconnect"), Look.Refresh, data.Reconnect));
         }
         var admin = (hooks.CanManage?.Invoke() ?? true) && data.State == LinkState.Online && data.IsAdmin;
         tabButtons["admin"].IsVisible = admin;
@@ -167,7 +167,7 @@ public sealed partial class OnlinePage : UserControl
         {
             shownState = data.State;
             if (data.State == LinkState.Online && !wasOnline) Show(tab);
-            else if (data.State != LinkState.Online && tab != "server") Put(Note(data.Server == null ? "" : "Not connected to this server."));
+            else if (data.State != LinkState.Online && tab != "server") Put(Note(data.Server == null ? "" : Localization.Text("Not connected to this server.")));
         }
     }
 
@@ -193,10 +193,10 @@ public sealed partial class OnlinePage : UserControl
             return;
         }
         hooks.Open(link.Link);
-        said.Text = $"Discord's sign-in page is open in your browser. If it asks for a code, type {link.Code}.";
+        said.Text = Localization.Format($"Discord's sign-in page is open in your browser. If it asks for a code, type {link.Code}.");
         var result = await data.WaitSignIn(TimeSpan.FromMinutes(5));
         signingIn = false;
-        said.Text = result == null ? "Sign-in timed out. Try again." : result.Ok ? "Signed in as " + result.Account + "." : "Sign-in failed: " + result.Message;
+        said.Text = result == null ? Localization.Text("Sign-in timed out. Try again.") : result.Ok ? Localization.Text("Signed in as ") + result.Account + "." : Localization.Text("Sign-in failed: ") + result.Message;
         StateChanged();
         if (result?.Ok == true) Show(tab);
     }
@@ -222,7 +222,7 @@ public sealed partial class OnlinePage : UserControl
         foreach (var (k, b) in tabButtons) Pick(b, k == key);
         var mine = ++version;
         if (key == "server") { Put(ServerView(mine)); return; }
-        if (data.State != LinkState.Online) { Put(Note("Not connected to this server.")); return; }
+        if (data.State != LinkState.Online) { Put(Note(Localization.Text("Not connected to this server."))); return; }
         Put(Note("Loading..."));
         _ = key switch
         {
@@ -334,7 +334,7 @@ public sealed partial class OnlinePage : UserControl
         if (ladder.StartsWith('W') && ladder.Length > 1)
             chips.Children.Add(Chip("1V1 WITH " + WeaponShown(ladder[1..]).ToUpperInvariant(), true, () => { }));
 
-        var seasonNames = new List<(int Id, string Name)> { (0, "This season") };
+        var seasonNames = new List<(int Id, string Name)> { (0, Localization.Text("This season")) };
         seasonNames.AddRange(seasonList.Where(s => !OnlineService.Bool(s["current"])).Select(s => ((int)(OnlineService.Num(s["id"]) ?? 0), OnlineService.Text(s["name"]) ?? "Season")));
         var tools = new WrapPanel { ItemSpacing = 8, LineSpacing = 6, Margin = new Thickness(0, 10, 0, 8) };
         tools.Children.Add(Combo(seasonNames.Select(s => s.Name), Math.Max(0, seasonNames.FindIndex(s => s.Id == season)), i => { season = seasonNames[i].Id; Show("leaderboard"); }));
@@ -346,7 +346,7 @@ public sealed partial class OnlinePage : UserControl
         else if (byWeapon) list = WeaponLadders(board);
         else
         {
-            var filters = new List<(string Key, string Name)> { ("all", "Everyone"), ("friends", "Friends") };
+            var filters = new List<(string Key, string Name)> { ("all", "Everyone"), ("friends", Localization.Text("Friends")) };
             if (regions.Count > 1) filters.AddRange(regions.Select((r, i) => ("r" + i, r)));
             tools.Children.Add(Combo(filters.Select(f => f.Name), Math.Max(0, filters.FindIndex(f => f.Key == filter)), i => { filter = filters[i].Key; Show("leaderboard"); }));
             var searchBox = Field(search, "Find a player", 200);
@@ -373,7 +373,7 @@ public sealed partial class OnlinePage : UserControl
                 buttons.Add((id, b));
                 stack.Children.Add(b);
             }
-            if (rows.Count == 0) stack.Children.Add(Note(Error(board) ?? (board == null ? "The server didn't answer." : search.Length > 0 ? "No player by that name." : "Nobody has played a rated match this season yet.")));
+            if (rows.Count == 0) stack.Children.Add(Note(Error(board) ?? (board == null ? Localization.Text("The server didn't answer.") : search.Length > 0 ? Localization.Text("No player by that name.") : Localization.Text("Nobody has played a rated match this season yet."))));
             if (paged && board?["you"] is JsonObject yours && rows.All(r => r["id"]?.ToJsonString() != yours["id"]?.ToJsonString()))
             {
                 stack.Children.Add(new Border { Height = 1, Background = Look.Brush(Look.Line), Margin = new Thickness(8, 6) });
@@ -387,7 +387,7 @@ public sealed partial class OnlinePage : UserControl
             if (paged) pageBar = PageBar(board!);
             var first = rows.FirstOrDefault(r => r["id"]?.ToJsonString() == boardPick) ?? (board?["you"] as JsonObject is { } y && rows.Any(r => r["id"]?.ToJsonString() == y["id"]?.ToJsonString()) ? rows.First(r => r["id"]?.ToJsonString() == y["id"]?.ToJsonString()) : rows.FirstOrDefault());
             if (first != null) Select(first, first["id"]?.ToJsonString() ?? "");
-            else detail.Content = Note("Pick a player.");
+            else detail.Content = Note(Localization.Text("Pick a player."));
         }
         var head = new StackPanel { Children = { chips, tools } };
         if (pageBar != null) head.Children.Add(pageBar);
@@ -424,7 +424,7 @@ public sealed partial class OnlinePage : UserControl
     Button BoardRow(JsonObject row, double? you, bool team)
     {
         var id = OnlineService.Num(row["id"]);
-        var name = OnlineService.Text(row["name"]) ?? NamesOf(row) ?? "Player";
+        var name = OnlineService.Text(row["name"]) ?? NamesOf(row) ?? Localization.Text("Player");
         var isYou = id != null && id == you || team && you is { } y && row["accounts"] is JsonArray acc && acc.Any(a => OnlineService.Num(a) == y);
         var rank = (int)(OnlineService.Num(row["rank"]) ?? 0);
         var rankText = new TextBlock
@@ -444,10 +444,10 @@ public sealed partial class OnlinePage : UserControl
         else faces.Children.Add(LegendFace(row["top_legend"] ?? row["legend"], 42));
         var title = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         title.Children.Add(new TextBlock { Text = name, FontSize = 15, FontWeight = FontWeight.Bold, Foreground = Look.Brush(Look.Text), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
-        if (isYou) title.Children.Add(Pill("YOU", Teal));
+        if (isYou) title.Children.Add(Pill(Localization.Text("YOU"), Teal));
         var wins = OnlineService.Num(row["wins"]) ?? 0;
         var games = OnlineService.Num(row["matches"]) ?? 0;
-        var sub = games > 0 ? $"{wins:0}W {games - wins:0}L · {Percent(wins, games)}" + (!team && OnlineService.Num(row["kos"]) is > 0 and var kos ? $" · {kos:0} KOs" : "") : "No matches";
+        var sub = games > 0 ? $"{wins:0}W {games - wins:0}L · {Percent(wins, games)}" + (!team && OnlineService.Num(row["kos"]) is > 0 and var kos ? $" · {kos:0} KOs" : "") : Localization.Text("No matches");
         var middle = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center, Children = { title, Small(sub), WinBar(wins, games, 120) } };
         var (tier, number) = RatingParts(row["rating"]);
         var rating = new StackPanel
@@ -480,7 +480,7 @@ public sealed partial class OnlinePage : UserControl
         if (now == 0 || !row.ContainsKey("rank_day")) return cell;
         var was = (int)(OnlineService.Num(row["rank_day"]) ?? 0);
         var week = (int)(OnlineService.Num(row["rank_week"]) ?? 0);
-        ToolTip.SetTip(cell, (was > 0 ? $"#{was} this morning" : "New today") + (week > 0 ? $", #{week} a week ago" : ""));
+        ToolTip.SetTip(cell, (was > 0 ? $"#{was} this morning" : Localization.Text("New today")) + (week > 0 ? Localization.Format($", #{week} a week ago") : ""));
         if (was == 0) { cell.Text = "NEW"; cell.Foreground = Look.Brush(Look.Accent); }
         else if (was > now) { cell.Text = "▲" + (was - now); cell.Foreground = Look.Brush(Look.Good); }
         else if (was < now) { cell.Text = "▼" + (now - was); cell.Foreground = Look.Brush(Loss); }
@@ -495,15 +495,15 @@ public sealed partial class OnlinePage : UserControl
         var pages = Math.Max(1, (total + count - 1) / count);
         var page = Math.Min(pages, offset / count + 1);
         var bar = new WrapPanel { ItemSpacing = 8, LineSpacing = 6, Margin = new Thickness(0, 0, 0, 8) };
-        var prev = Look.Secondary("Previous", Look.Left, () => { boardOffset = Math.Max(0, offset - count); Show("leaderboard"); });
+        var prev = Look.Secondary(Localization.Text("Previous"), Look.Left, () => { boardOffset = Math.Max(0, offset - count); Show("leaderboard"); });
         prev.IsEnabled = offset > 0;
-        var next = Look.Secondary("Next", Look.Right, () => { boardOffset = offset + count; Show("leaderboard"); });
+        var next = Look.Secondary(Localization.Text("Next"), Look.Right, () => { boardOffset = offset + count; Show("leaderboard"); });
         next.IsEnabled = offset + count < total;
         bar.Children.Add(prev);
         bar.Children.Add(next);
-        bar.Children.Add(Small($"Page {page} of {pages} · {total} {(ladder == "2v2team" ? "teams" : "players")}", 13));
+        bar.Children.Add(Small(Localization.Format($"Page {page} of {pages} · {total} {(ladder == "2v2team" ? "teams" : "players")}"), 13));
         if (data.SignedIn && board["you"] is JsonObject you && (int)(OnlineService.Num(you["place"]) ?? 0) is > 0 and var place)
-            bar.Children.Add(Look.Link($"Find me (#{OnlineService.Num(you["rank"]) ?? place:0})", Look.Eye, () => { boardOffset = (place - 1) / count * count; boardPick = you["id"]?.ToJsonString(); Show("leaderboard"); }));
+            bar.Children.Add(Look.Link(Localization.Format($"Find me (#{OnlineService.Num(you["rank"]) ?? place:0})"), Look.Eye, () => { boardOffset = (place - 1) / count * count; boardPick = you["id"]?.ToJsonString(); Show("leaderboard"); }));
         return bar;
     }
 
@@ -511,7 +511,7 @@ public sealed partial class OnlinePage : UserControl
     {
         var stack = new StackPanel();
         var (tier, number) = RatingParts(row["rating"]);
-        var name = OnlineService.Text(row["name"]) ?? NamesOf(row) ?? "Player";
+        var name = OnlineService.Text(row["name"]) ?? NamesOf(row) ?? Localization.Text("Player");
         var faces = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         if (team && row["members"] is JsonArray members)
             foreach (var m in members.OfType<JsonObject>()) faces.Children.Add(LegendFace(m["top_legend"], 64, portrait: true));
@@ -520,25 +520,25 @@ public sealed partial class OnlinePage : UserControl
         var ratingLine = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         ratingLine.Children.Add(new TextBlock { Text = number.Length > 0 ? number : tier, FontSize = 22, FontWeight = FontWeight.Black, Foreground = new SolidColorBrush(TierColor(tier)) });
         if (number.Length > 0) ratingLine.Children.Add(Small(tier.ToUpperInvariant(), 12, TierColor(tier), FontWeight.Black));
-        if (row["rating"] is JsonObject r && OnlineService.Num(r["peak"]) is { } peak) ratingLine.Children.Add(Small($"peak {peak:0}"));
+        if (row["rating"] is JsonObject r && OnlineService.Num(r["peak"]) is { } peak) ratingLine.Children.Add(Small(Localization.Format($"peak {peak:0}")));
         head.Children.Add(ratingLine);
         var wins = OnlineService.Num(row["wins"]) ?? 0;
         var games = OnlineService.Num(row["matches"]) ?? 0;
-        head.Children.Add(Small(games > 0 ? $"{Count(wins, "win", "wins")} · {Count(games - wins, "loss", "losses")} · {Percent(wins, games)}" : "No matches yet", 13));
+        head.Children.Add(Small(games > 0 ? $"{Count(wins, "win", "wins")} · {Count(games - wins, "loss", "losses")} · {Percent(wins, games)}" : Localization.Text("No matches yet"), 13));
         stack.Children.Add(head);
         holder.Content = stack;
         var inner = new StackPanel { Spacing = 4, Margin = new Thickness(18, 4, 18, 18) };
         stack.Children.Add(inner);
         if (team)
         {
-            if (TeamOf(row) is { } pair) inner.Children.Add(BigButton("OPEN TEAM", () => ShowProfile(TeamQuery(pair.A, pair.B))));
+            if (TeamOf(row) is { } pair) inner.Children.Add(BigButton(Localization.Text("OPEN TEAM"), () => ShowProfile(TeamQuery(pair.A, pair.B))));
             return;
         }
         if (OnlineService.Num(row["id"]) is not { } acc) return;
         var p = await data.Stats("profile:a" + (long)acc);
         if (mine != version || p == null || Error(p) != null)
         {
-            inner.Children.Add(BigButton("OPEN PROFILE", () => ShowProfile("profile:a" + (long)acc)));
+            inner.Children.Add(BigButton(Localization.Text("OPEN PROFILE"), () => ShowProfile("profile:a" + (long)acc)));
             return;
         }
         if (p["ratings"] is JsonObject ratings && ratings.Count > 1)
@@ -550,7 +550,7 @@ public sealed partial class OnlinePage : UserControl
         }
         if (p["legends"] is JsonArray legends && legends.Count > 0)
         {
-            inner.Children.Add(Caption("Most played"));
+            inner.Children.Add(Caption(Localization.Text("Most played")));
             foreach (var g in legends.OfType<JsonObject>().OrderByDescending(g => OnlineService.Num(g["matches"]) ?? 0).Take(4))
             {
                 var gw = OnlineService.Num(g["wins"]) ?? 0;
@@ -569,10 +569,10 @@ public sealed partial class OnlinePage : UserControl
         }
         if (p["recent"] is JsonArray recent && recent.Count > 0)
         {
-            inner.Children.Add(Caption("Last matches"));
+            inner.Children.Add(Caption(Localization.Text("Last matches")));
             foreach (var m in recent.OfType<JsonObject>().Take(5)) inner.Children.Add(MatchRow(m, (long)acc, compact: true));
         }
-        var open = BigButton("OPEN PROFILE", () => ShowProfile("profile:a" + (long)acc));
+        var open = BigButton(Localization.Text("OPEN PROFILE"), () => ShowProfile("profile:a" + (long)acc));
         open.Margin = new Thickness(0, 12, 0, 0);
         inner.Children.Add(open);
     }
@@ -586,7 +586,7 @@ public sealed partial class OnlinePage : UserControl
     static Control RatingTile(string title, JsonNode? r, double width)
     {
         var (tier, number) = RatingParts(r);
-        var sub = r is JsonObject ro ? $"peak {OnlineService.Num(ro["peak"]) ?? 0:0} · {OnlineService.Num(ro["games"]) ?? 0:0} games" + (OnlineService.Num(ro["rank"]) is > 0 and var rk ? $" · #{rk:0}" : "") : "";
+        var sub = r is JsonObject ro ? Localization.Format($"peak {OnlineService.Num(ro["peak"]) ?? 0:0} · {OnlineService.Num(ro["games"]) ?? 0:0} games") + (OnlineService.Num(ro["rank"]) is > 0 and var rk ? $" · #{rk:0}" : "") : "";
         return new Border
         {
             Width = width, Background = Look.Brush(Look.Raised), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 9),
@@ -625,10 +625,10 @@ public sealed partial class OnlinePage : UserControl
             Grid.SetColumn(middle, 1);
             Grid.SetColumn(rate, 2);
             var b = Clickable(grid, () => { ladder = "L" + id; legendName = name; boardPick = null; Show("leaderboard"); });
-            ToolTip.SetTip(b, $"The 1v1 ladder of {name} players");
+            ToolTip.SetTip(b, Localization.Format($"The 1v1 ladder of {name} players"));
             list.Children.Add(b);
         }
-        if (rows.Count == 0) list.Children.Add(Note(Error(answer) ?? (answer == null ? "The server didn't answer." : "No rated 1v1 matches this season yet.")));
+        if (rows.Count == 0) list.Children.Add(Note(Error(answer) ?? (answer == null ? Localization.Text("The server didn't answer.") : Localization.Text("No rated 1v1 matches this season yet."))));
         return list;
     }
 
@@ -655,10 +655,10 @@ public sealed partial class OnlinePage : UserControl
         }
         var why = Error(answer);
         if (rows.Count == 0)
-            list.Children.Add(Note(why == "unknown query" ? "This server has no weapon ladders yet." : why ?? (answer == null ? "The server didn't answer." : "The server can't read the game's legends, so it has no weapon ladders.")));
+            list.Children.Add(Note(why == "unknown query" ? Localization.Text("This server has no weapon ladders yet.") : why ?? (answer == null ? Localization.Text("The server didn't answer.") : Localization.Text("The server can't read the game's legends, so it has no weapon ladders."))));
         else
         {
-            var about = Small("Each player is ranked by their best 1v1 rating on a legend that uses the weapon.", 11.5);
+            var about = Small(Localization.Text("Each player is ranked by their best 1v1 rating on a legend that uses the weapon."), 11.5);
             about.TextWrapping = TextWrapping.Wrap;
             about.Margin = new Thickness(8, 8, 0, 0);
             list.Children.Add(about);
@@ -682,28 +682,28 @@ public sealed partial class OnlinePage : UserControl
         var p = await data.Stats(query);
         if (query == "me" && Error(p) == null && OnlineService.Num(p?["id"]) is { } myId && await data.Stats("profile:a" + (long)myId) is { } full && Error(full) == null) p = full;
         if (mine != version) return;
-        var problem = p == null ? "The server didn't answer." : Error(p);
+        var problem = p == null ? Localization.Text("The server didn't answer.") : Error(p);
         if (problem != null || p == null)
         {
             var box = new StackPanel { Children = { Note(problem ?? "") } };
-            if (profileOf is { } q && q != "me") box.Children.Add(Look.Secondary("Your profile", Look.Home, () => ShowProfile("me")));
+            if (profileOf is { } q && q != "me") box.Children.Add(Look.Secondary(Localization.Text("Your profile"), Look.Home, () => ShowProfile("me")));
             Put(box);
             return;
         }
         var stack = new StackPanel { Spacing = 6 };
-        var name = OnlineService.Text(p["name"]) ?? "Player";
+        var name = OnlineService.Text(p["name"]) ?? Localization.Text("Player");
         var legends = (p["legends"] as JsonArray ?? []).OfType<JsonObject>().OrderByDescending(g => OnlineService.Num(g["matches"]) ?? 0).ToList();
         var mainRating = (p["ratings"] as JsonObject)?["1v1"] ?? (p["ratings"] as JsonObject)?.FirstOrDefault().Value;
         var (tier, number) = RatingParts(mainRating);
         var words = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
         var nameLine = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { Big(name, 30) } };
-        if (profileOf != null && profileOf != "me") nameLine.Children.Add(Look.Link("Back to yours", Look.Home, () => ShowProfile("me")));
+        if (profileOf != null && profileOf != "me") nameLine.Children.Add(Look.Link(Localization.Text("Back to yours"), Look.Home, () => ShowProfile("me")));
         words.Children.Add(nameLine);
         if (number.Length > 0) words.Children.Add(Small($"{tier.ToUpperInvariant()} {number}", 14, TierColor(tier), FontWeight.Black));
         var totals = p["totals"];
         var tw = OnlineService.Num(totals?["wins"]) ?? 0;
         var tm = OnlineService.Num(totals?["matches"]) ?? 0;
-        words.Children.Add(Small(tm > 0 ? $"{tm:0} matches · {tw:0} wins ({Percent(tw, tm)}) · {OnlineService.Num(totals?["kos"]) ?? 0:0} KOs · {OnlineService.Num(totals?["damage_dealt"]) ?? 0:0} damage" : "No matches yet", 13));
+        words.Children.Add(Small(tm > 0 ? $"{tm:0} matches · {tw:0} wins ({Percent(tw, tm)}) · {OnlineService.Num(totals?["kos"]) ?? 0:0} KOs · {OnlineService.Num(totals?["damage_dealt"]) ?? 0:0} damage" : Localization.Text("No matches yet"), 13));
         if (OnlineService.Text(p["bio"]) is { } bio) words.Children.Add(new TextBlock { Text = bio, FontSize = 13, Foreground = Look.Brush(Look.Text), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) });
         var header = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 18, Children = { LegendFace(legends.FirstOrDefault()?["legend"], 110, portrait: true), words } };
         Grid.SetColumn(words, 1);
@@ -720,13 +720,13 @@ public sealed partial class OnlinePage : UserControl
             var pick = keys.Contains(historyLadder) ? historyLadder : keys.Contains("1v1") ? "1v1" : keys[0];
             var holder = new ContentControl { Content = Note("Loading...") };
             var picker = Combo(ladders.Select(l => l.Name), keys.IndexOf(pick), i => { historyLadder = keys[i]; holder.Content = Note("Loading..."); _ = LoadHistory(holder, $"history:{(long)who}:{keys[i]}", mine); });
-            stack.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { Label("Rating this season"), picker } });
+            stack.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { Label(Localization.Text("Rating this season")), picker } });
             stack.Children.Add(Panel(holder));
             _ = LoadHistory(holder, $"history:{(long)who}:{pick}", mine);
         }
         if (legends.Count > 0)
         {
-            stack.Children.Add(Label("Legends"));
+            stack.Children.Add(Label(Localization.Text("Legends")));
             stack.Children.Add(LegendTable(p["legends"] as JsonArray ?? []));
         }
         ProfileExtras(stack, p);
@@ -738,7 +738,7 @@ public sealed partial class OnlinePage : UserControl
         }
         if (p["recent"] is JsonArray recent && recent.Count > 0)
         {
-            stack.Children.Add(Label("Recent matches"));
+            stack.Children.Add(Label(Localization.Text("Recent matches")));
             stack.Children.Add(MatchList(recent, (long?)OnlineService.Num(p["id"])));
         }
         Put(stack);
@@ -769,12 +769,12 @@ public sealed partial class OnlinePage : UserControl
         if (RatingChart.From(h) is not { } chart)
         {
             var why = Error(h);
-            holder.Content = Note(why == "unknown query" ? "This server doesn't keep rating history yet." : why ?? (h == null ? "The server didn't answer." : "No rated matches on this ladder this season."));
+            holder.Content = Note(why == "unknown query" ? Localization.Text("This server doesn't keep rating history yet.") : why ?? (h == null ? Localization.Text("The server didn't answer.") : Localization.Text("No rated matches on this ladder this season.")));
             return;
         }
         var total = (int)(OnlineService.Num(h!["total"]) ?? chart.Points.Count);
         var caption = $"{total} rated {(total == 1 ? "match" : "matches")} · peak {OnlineService.Num(h["peak"]) ?? 0:0}" +
-                      (total > chart.Points.Count ? $" · last {chart.Points.Count} shown" : "") + " · hover the line for a match";
+                      (total > chart.Points.Count ? Localization.Format($" · last {chart.Points.Count} shown") : "") + Localization.Text(" · hover the line for a match");
         holder.Content = new StackPanel { Spacing = 6, Children = { chart, Cell(caption, 12, dim: true) } };
     }
 
@@ -826,7 +826,7 @@ public sealed partial class OnlinePage : UserControl
                         Cell((OnlineService.Num(w["win_rate"]) ?? 0).ToString("P0"), dim: true), Cell(PerGame(w, "kos").ToString("0.0"), dim: true),
                         Cell(PerGame(w, "damage").ToString("0"), dim: true), Cell(Clock(PerGame(w, "held") / 1000), dim: true)),
                 });
-            t.Children.Add(Cell("A game counts for both of the legend's weapons. Per-game numbers come from games with a full breakdown.", 11.5, dim: true));
+            t.Children.Add(Cell(Localization.Text("A game counts for both of the legend's weapons. Per-game numbers come from games with a full breakdown."), 11.5, dim: true));
             holder.Content = Panel(t);
         }
         Draw();
@@ -838,9 +838,9 @@ public sealed partial class OnlinePage : UserControl
         if (mine != version || h?["results"] is not JsonArray results) return;
         var stack = new StackPanel { Spacing = 8 };
         var total = (int)(OnlineService.Num(h["matches"]) ?? 0);
-        stack.Children.Add(Label("You against them"));
+        stack.Children.Add(Label(Localization.Text("You against them")));
         var lines = new StackPanel { Spacing = 4 };
-        lines.Children.Add(Small(total == 0 ? "You haven't played each other yet." : $"{total} {(total == 1 ? "match" : "matches")}: you won {OnlineService.Num(h["wins"]) ?? 0:0}, lost {OnlineService.Num(h["losses"]) ?? 0:0}", 13.5, Look.Text));
+        lines.Children.Add(Small(total == 0 ? Localization.Text("You haven't played each other yet.") : $"{total} {(total == 1 ? "match" : "matches")}: you won {OnlineService.Num(h["wins"]) ?? 0:0}, lost {OnlineService.Num(h["losses"]) ?? 0:0}", 13.5, Look.Text));
         foreach (var pair in (h["legends"] as JsonArray ?? []).OfType<JsonObject>().Take(5))
             lines.Children.Add(new StackPanel
             {
@@ -848,7 +848,7 @@ public sealed partial class OnlinePage : UserControl
                 Children =
                 {
                     LegendFace(pair["mine"], 26), Small(LegendShown(pair["mine"]), 13, Look.Text), Small("vs", 12), LegendFace(pair["theirs"], 26),
-                    Small(LegendShown(pair["theirs"]), 13, Look.Text), Small($"· won {OnlineService.Num(pair["wins"]) ?? 0:0} of {OnlineService.Num(pair["matches"]) ?? 0:0}", 13),
+                    Small(LegendShown(pair["theirs"]), 13, Look.Text), Small(Localization.Format($"· won {OnlineService.Num(pair["wins"]) ?? 0:0} of {OnlineService.Num(pair["matches"]) ?? 0:0}"), 13),
                 },
             });
         stack.Children.Add(Panel(lines));
@@ -876,7 +876,7 @@ public sealed partial class OnlinePage : UserControl
             foreach (var x in weapons.OfType<JsonObject>().Take(6))
                 w.Children.Add(new Border { Padding = new Thickness(8, 4), Child = Row("*,110,130", WeaponCell(OnlineService.Text(x["weapon"])), Cell($"{OnlineService.Num(x["kos"]) ?? 0:0}", dim: true), Cell($"{OnlineService.Num(x["damage"]) ?? 0:0}", dim: true)) });
             var holder = new ContentControl { Content = Panel(w) };
-            stack.Children.Add(Label("Weapons"));
+            stack.Children.Add(Label(Localization.Text("Weapons")));
             stack.Children.Add(holder);
             if (OnlineService.Num(p["id"]) is { } acc) _ = LoadWeapons(holder, (long)acc, version);
         }
@@ -889,21 +889,21 @@ public sealed partial class OnlinePage : UserControl
         if (p["partners"] is JsonArray { Count: > 0 } partners)
         {
             var t = new StackPanel { Spacing = 2 };
-            t.Children.Add(Head("*,90,150,170", "2V2 PARTNER", "GAMES", "RECORD", "TEAM RATING"));
+            t.Children.Add(Head("*,90,150,170", "2V2 PARTNER", "GAMES", "RECORD", Localization.Text("TEAM RATING")));
             foreach (var x in partners.OfType<JsonObject>())
             {
                 var games = OnlineService.Num(x["games"]) ?? 0;
                 var wins = OnlineService.Num(x["wins"]) ?? 0;
-                var r = Row("*,90,150,170", Cell(OnlineService.Text(x["name"]) ?? "Player", weight: FontWeight.SemiBold), Cell($"{games:0}", dim: true), Cell($"{wins:0}W {games - wins:0}L", dim: true), Cell(OnlineService.Rating(x["team"]), dim: true));
+                var r = Row("*,90,150,170", Cell(OnlineService.Text(x["name"]) ?? Localization.Text("Player"), weight: FontWeight.SemiBold), Cell($"{games:0}", dim: true), Cell($"{wins:0}W {games - wins:0}L", dim: true), Cell(OnlineService.Rating(x["team"]), dim: true));
                 if (OnlineService.Num(x["account"]) is { } acc && OnlineService.Num(p["id"]) is { } self)
                 {
                     var b = Clickable(r, () => ShowProfile(TeamQuery((long)self, (long)acc)));
-                    ToolTip.SetTip(b, "Open the team");
+                    ToolTip.SetTip(b, Localization.Text("Open the team"));
                     t.Children.Add(b);
                 }
                 else t.Children.Add(new Border { Padding = new Thickness(8, 6), Child = r });
             }
-            stack.Children.Add(Label("Partners"));
+            stack.Children.Add(Label(Localization.Text("Partners")));
             stack.Children.Add(Panel(t));
         }
         if (p["seasons"] is JsonArray { Count: > 0 } past)
@@ -923,11 +923,11 @@ public sealed partial class OnlinePage : UserControl
                 s.Children.Add(new Border
                 {
                     Padding = new Thickness(8, 4),
-                    Child = Row("*,150,150,80,130,70", Cell(OnlineService.Text(x["name"]) ?? "Season"), Cell(LadderName(OnlineService.Text(x["ladder"]) ?? ""), dim: true), finished,
+                    Child = Row("*,150,150,80,130,70", Cell(OnlineService.Text(x["name"]) ?? Localization.Text("Season")), Cell(LadderName(OnlineService.Text(x["ladder"]) ?? ""), dim: true), finished,
                         Cell($"{OnlineService.Num(x["peak"]) ?? 0:0}", dim: true), Cell($"{wins:0}W {games - wins:0}L", dim: true), Cell(OnlineService.Num(x["rank"]) is > 0 and var rank ? $"#{rank:0}" : "", dim: true)),
                 });
             }
-            stack.Children.Add(Label("Past seasons"));
+            stack.Children.Add(Label(Localization.Text("Past seasons")));
             stack.Children.Add(Panel(s));
         }
     }
@@ -969,7 +969,7 @@ public sealed partial class OnlinePage : UserControl
         var mapName = MapShown(map, m["level"]);
         var title = new TextBlock
         {
-            Text = compact ? (mapName.Length > 0 ? mapName : ModeShown(m) is { Length: > 0 } cm ? cm : "Match") : string.Join(" vs ", players.Select(x => OnlineService.Text(x["name"]) ?? "?")),
+            Text = compact ? (mapName.Length > 0 ? mapName : ModeShown(m) is { Length: > 0 } cm ? cm : Localization.Text("Match")) : string.Join(" vs ", players.Select(x => OnlineService.Text(x["name"]) ?? "?")),
             FontSize = compact ? 13.5 : 15.5, FontWeight = FontWeight.Bold, Foreground = Look.Brush(Look.Text), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Bottom,
         };
         var line = new TextBlock { FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Inlines = [] };
@@ -1019,17 +1019,17 @@ public sealed partial class OnlinePage : UserControl
         }
         if (mine != version) return;
         var chips = new WrapPanel { ItemSpacing = 8, LineSpacing = 6 };
-        chips.Children.Add(Chip("RECENT RATED", !myMatches, () => { if (myMatches) { myMatches = false; matchOffset = 0; Show("matches"); } }));
+        chips.Children.Add(Chip(Localization.Text("RECENT RATED"), !myMatches, () => { if (myMatches) { myMatches = false; matchOffset = 0; Show("matches"); } }));
         if (me != null) chips.Children.Add(Chip("MINE", myMatches, () => { if (!myMatches) { myMatches = true; matchOffset = 0; Show("matches"); } }));
         var tools = new DockPanel { Margin = new Thickness(0, 10, 0, 8) };
-        var code = Field("", "Replay code", 130);
-        var get = Look.Secondary("Get replay", Look.Download, () =>
+        var code = Field("", Localization.Text("Replay code"), 130);
+        var get = Look.Secondary(Localization.Text("Get replay"), Look.Download, () =>
         {
             var c = (code.Text ?? "").Trim();
-            if (c.Length == 0) { said.Text = "Type the replay's share code first."; return; }
+            if (c.Length == 0) { said.Text = Localization.Text("Type the replay's share code first."); return; }
             _ = Download(data.Replay(c));
         });
-        ToolTip.SetTip(code, "The six-character code of a replay someone shared from the game");
+        ToolTip.SetTip(code, Localization.Text("The six-character code of a replay someone shared from the game"));
         var getBox = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { code, get } };
         DockPanel.SetDock(getBox, Dock.Right);
         tools.Children.Add(getBox);
@@ -1044,16 +1044,16 @@ public sealed partial class OnlinePage : UserControl
         else tools.Children.Add(new Panel());
         var matches = m?["matches"] as JsonArray ?? [];
         var why = Error(m);
-        Control list = matches.Count > 0 ? MatchList(matches, myMatches ? me : null) : Note(why == "unknown query" ? "This server can't list your matches yet." :
-            why ?? (m == null ? "The server didn't answer." : myMatches ? "You haven't played on this server yet." : "No rated matches yet."));
+        Control list = matches.Count > 0 ? MatchList(matches, myMatches ? me : null) : Note(why == "unknown query" ? Localization.Text("This server can't list your matches yet.") :
+            why ?? (m == null ? Localization.Text("The server didn't answer.") : myMatches ? Localization.Text("You haven't played on this server yet.") : Localization.Text("No rated matches yet.")));
         var content = new StackPanel { Spacing = 0, Children = { chips, tools, list } };
         if (m?["total"] != null)
         {
             var total = (int)(OnlineService.Num(m["total"]) ?? 0);
             var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 0, 0, 8) };
-            var prev = Look.Secondary("Previous", Look.Left, () => { matchOffset = Math.Max(0, matchOffset - MatchPage); Show("matches"); });
+            var prev = Look.Secondary(Localization.Text("Previous"), Look.Left, () => { matchOffset = Math.Max(0, matchOffset - MatchPage); Show("matches"); });
             prev.IsEnabled = matchOffset > 0;
-            var next = Look.Secondary("Next", Look.Right, () => { matchOffset += MatchPage; Show("matches"); });
+            var next = Look.Secondary(Localization.Text("Next"), Look.Right, () => { matchOffset += MatchPage; Show("matches"); });
             next.IsEnabled = matchOffset + MatchPage < total;
             bar.Children.Add(prev);
             bar.Children.Add(next);
@@ -1075,7 +1075,7 @@ public sealed partial class OnlinePage : UserControl
         var bannerSub = Small(sub, 13, Look.Text);
         bannerSub.Opacity = 0.85;
         var banner = Banner(picture, 170, Big(mapName.Length > 0 ? mapName : ModeShown(m) is { Length: > 0 } bm ? bm : "Match", 28), bannerSub);
-        var back = Look.Secondary("All matches", Look.Left, () => Show("matches"));
+        var back = Look.Secondary(Localization.Text("All matches"), Look.Left, () => Show("matches"));
         back.Margin = new Thickness(0, 0, 0, 4);
         stack.Children.Add(back);
         var card = new StackPanel();
@@ -1108,7 +1108,7 @@ public sealed partial class OnlinePage : UserControl
         }
         if (OnlineService.Bool(m["replay"]) && OnlineService.Num(m["room"]) is { } room && OnlineService.Num(m["seed"]) is { } seed)
         {
-            var dl = BigButton("DOWNLOAD REPLAY", () => _ = Download(data.Replay((uint)room, (uint)seed)));
+            var dl = BigButton(Localization.Text("DOWNLOAD REPLAY"), () => _ = Download(data.Replay((uint)room, (uint)seed)));
             dl.HorizontalAlignment = HorizontalAlignment.Left;
             dl.Margin = new Thickness(0, 6, 0, 0);
             players.Children.Add(dl);
@@ -1147,7 +1147,7 @@ public sealed partial class OnlinePage : UserControl
                 cells.Add(Cell($"{Clock((OnlineService.Num(d["held_weapon1"]) ?? 0) / 1000)} / {Clock((OnlineService.Num(d["held_weapon2"]) ?? 0) / 1000)}", dim: true));
                 table.Children.Add(new Border { Padding = new Thickness(8, 4), Child = Row(cols, [.. cells]) });
             }
-            stack.Children.Add(Label("Damage (KOs) by source"));
+            stack.Children.Add(Label(Localization.Text("Damage (KOs) by source")));
             stack.Children.Add(Panel(table));
         }
         if (MatchMechanics(players) is { } mechanics) stack.Children.Add(mechanics);
@@ -1166,12 +1166,12 @@ public sealed partial class OnlinePage : UserControl
 
     async Task Download(Task<ReplayDownload> getting)
     {
-        if (data.State != LinkState.Online) { said.Text = "Not connected to the server."; return; }
-        said.Text = "Downloading the replay...";
+        if (data.State != LinkState.Online) { said.Text = Localization.Text("Not connected to the server."); return; }
+        said.Text = Localization.Text("Downloading the replay...");
         var got = await getting;
         var path = OnlineService.SaveReplay(got, hooks.ReplaysDir(), out var problem);
-        said.Text = path != null ? $"Saved {Path.GetFileName(path)}. It's on the Replays page." + (got.Mods.Count > 0 ? $" It was played with {got.Mods.Count} mod{(got.Mods.Count == 1 ? "" : "s")} on." : "")
-            : problem ?? "The replay couldn't be saved.";
+        said.Text = path != null ? Localization.Format($"Saved {Path.GetFileName(path)}. It's on the Replays page.") + (got.Mods.Count > 0 ? Localization.Format($" It was played with {got.Mods.Count} mod{(got.Mods.Count == 1 ? "" : "s")} on.") : "")
+            : problem ?? Localization.Text("The replay couldn't be saved.");
     }
 
 
@@ -1179,20 +1179,20 @@ public sealed partial class OnlinePage : UserControl
     {
         state ??= await data.Friends("list");
         if (mine != version) return;
-        if (state == null) { Put(Note("The server didn't answer.")); return; }
+        if (state == null) { Put(Note(Localization.Text("The server didn't answer."))); return; }
         var stack = new StackPanel { Spacing = 8 };
         if (OnlineService.Text(state["message"]) is { } msg) said.Text = msg;
         if (!OnlineService.Bool(state["signed_in"]))
         {
-            stack.Children.Add(Note("Sign in with Discord at the top right to add friends."));
+            stack.Children.Add(Note(Localization.Text("Sign in with Discord at the top right to add friends.")));
             Put(stack);
             return;
         }
-        var add = Field("", "Player name", 220);
+        var add = Field("", Localization.Text("Player name"), 220);
         stack.Children.Add(new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 8,
-            Children = { add, Look.Secondary("Add friend", Look.Plus, () => { if (add.Text?.Trim() is { Length: > 0 } n) _ = Act("add", n); }) },
+            Children = { add, Look.Secondary(Localization.Text("Add friend"), Look.Plus, () => { if (add.Text?.Trim() is { Length: > 0 } n) _ = Act("add", n); }) },
         });
         void Section(string title, string key, params (string Text, string Action)[] actions)
         {
@@ -1210,18 +1210,18 @@ public sealed partial class OnlinePage : UserControl
                 list.Children.Add(new Border
                 {
                     Padding = new Thickness(8, 4),
-                    Child = Row("14,*,220,Auto", dot, Cell(OnlineService.Text(f["name"]) ?? "?", weight: FontWeight.SemiBold), Cell(OnlineService.Text(f["status"]) ?? "", dim: true), buttons),
+                    Child = Row(Localization.Text("14,*,220,Auto"), dot, Cell(OnlineService.Text(f["name"]) ?? "?", weight: FontWeight.SemiBold), Cell(OnlineService.Text(f["status"]) ?? "", dim: true), buttons),
                 });
             }
             stack.Children.Add(Label(title + $" ({arr.Count})"));
             stack.Children.Add(Panel(list));
         }
-        Section("Requests", "incoming", ("Accept", "accept"), ("Decline", "decline"));
-        Section("Friends", "friends", ("Remove", "remove"));
-        Section("Sent", "outgoing", ("Cancel", "cancel"));
-        Section("Played with recently", "recent", ("Add", "add"));
-        Section("Online now", "online", ("Add", "add"));
-        if (state["friends"] is not JsonArray { Count: > 0 }) stack.Children.Insert(1, Note("No friends on this server yet."));
+        Section(Localization.Text("Requests"), "incoming", ("Accept", "accept"), ("Decline", "decline"));
+        Section(Localization.Text("Friends"), "friends", (Localization.Text("Remove"), "remove"));
+        Section(Localization.Text("Sent"), "outgoing", (Localization.Text("Cancel"), "cancel"));
+        Section(Localization.Text("Played with recently"), "recent", ("Add", "add"));
+        Section(Localization.Text("Online now"), "online", ("Add", "add"));
+        if (state["friends"] is not JsonArray { Count: > 0 }) stack.Children.Insert(1, Note(Localization.Text("No friends on this server yet.")));
         Put(stack);
 
         async Task Act(string action, string who)
@@ -1237,35 +1237,35 @@ public sealed partial class OnlinePage : UserControl
     {
         var stack = new StackPanel { Spacing = 8 };
         var list = new StackPanel { Spacing = 8 };
-        if (known.Count == 0) list.Children.Add(Note("No servers yet. Add one from the gear on Home, under Server."));
+        if (known.Count == 0) list.Children.Add(Note(Localization.Text("No servers yet. Add one from the gear on Home, under Server.")));
         foreach (var s in known)
         {
-            var line = Small("Asking the server...", 12.5);
+            var line = Small(Localization.Text("Asking the server..."), 12.5);
             line.TextWrapping = TextWrapping.Wrap;
             var current = Same(s, data.Server);
             var connect = Look.Secondary(current ? "Shown here" : "Show here", Look.Pulse, () => { serverBox.SelectedIndex = known.ToList().IndexOf(s); });
             connect.IsEnabled = !current;
-            var game = Look.Secondary("Play on it", Look.Play, () => said.Text = hooks.GameUse(s) is { } why ? why : $"The game connects to {s.Address} next time it starts.");
+            var game = Look.Secondary(Localization.Text("Play on it"), Look.Play, () => said.Text = hooks.GameUse(s) is { } why ? why : Localization.Format($"The game connects to {s.Address} next time it starts."));
             var title = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { Cell(s.Name == s.Host ? s.Address : s.Name, 16, weight: FontWeight.Bold) } };
-            if (current) title.Children.Add(Pill("SHOWN", Teal));
+            if (current) title.Children.Add(Pill(Localization.Text("SHOWN"), Teal));
             list.Children.Add(Panel(new StackPanel
             {
                 Spacing = 6,
                 Children =
                 {
-                    Row("*,Auto", title, Cell(s.Address, dim: true)),
+                    Row(Localization.Text("*,Auto"), title, Cell(s.Address, dim: true)),
                     line,
                     new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { connect, game } },
                 },
             }));
             _ = Fill(s, line);
         }
-        stack.Children.Add(Label("Servers"));
+        stack.Children.Add(Label(Localization.Text("Servers")));
         stack.Children.Add(list);
         if (data.State == LinkState.Online)
         {
             var holder = new ContentControl { Content = Note("Loading...") };
-            stack.Children.Add(Label("This server"));
+            stack.Children.Add(Label(Localization.Text("This server")));
             stack.Children.Add(holder);
             _ = ServerStats(mine, holder);
         }
@@ -1275,10 +1275,10 @@ public sealed partial class OnlinePage : UserControl
         {
             var info = await hooks.Info(s);
             if (mine != version) return;
-            line.Text = info == null ? "No answer from its web side. It may be offline or have its web port closed." :
-                $"{info.Name} · {info.Players} online" + (info.Activity.Count > 0 ? " (" + string.Join(", ", info.Activity.Select(a => $"{a.Count} {a.Activity}")) + ")" : "") +
-                (info.SignIn ? " · Discord sign-in" : " · no sign-in") +
-                (info.Whitelist ? " · whitelist" : "") + (info.Https ? " · https" : "");
+            line.Text = info == null ? Localization.Text("No answer from its web side. It may be offline or have its web port closed.") :
+                Localization.Format($"{info.Name} · {info.Players} online") + (info.Activity.Count > 0 ? " (" + string.Join(", ", info.Activity.Select(a => $"{a.Count} {a.Activity}")) + ")" : "") +
+                (info.SignIn ? Localization.Text(" · Discord sign-in") : Localization.Text(" · no sign-in")) +
+                (info.Whitelist ? Localization.Text(" · whitelist") : "") + (info.Https ? " · https" : "");
             line.Foreground = Look.Brush(info == null ? Look.Dim : Look.Text);
         }
     }

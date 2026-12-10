@@ -9,7 +9,7 @@ namespace ExcaliburStudio;
 public sealed partial class OnlinePage
 {
     static readonly (string Label, string Key)[] LegendColumns =
-        [("LEGEND", "legend"), ("PLAYED", "matches"), ("RECORD", "record"), ("WIN RATE", "win_rate"), ("KOS EACH", "kos")];
+        [("LEGEND", "legend"), ("PLAYED", "matches"), ("RECORD", "record"), (Localization.Text("WIN RATE"), "win_rate"), (Localization.Text("KOS EACH"), "kos")];
     string legendSort = "matches";
 
     static double LegendValue(JsonObject g, string key)
@@ -59,7 +59,7 @@ public sealed partial class OnlinePage
     }
 
     static readonly (string Label, string Key)[] MechanicColumns =
-        [("DODGES", "dodges"), ("DASHES", "dashes"), ("JUMPS", "jumps"), ("COMBOS", "combos"), ("BEST COMBO", "best"), ("IN THE AIR", "air")];
+        [("DODGES", "dodges"), ("DASHES", "dashes"), ("JUMPS", "jumps"), ("COMBOS", "combos"), (Localization.Text("BEST COMBO"), "best"), (Localization.Text("IN THE AIR"), "air")];
 
     static string MechanicCell(JsonNode m, string key)
     {
@@ -89,7 +89,7 @@ public sealed partial class OnlinePage
             cells.AddRange(MechanicColumns.Select(c => (Control)Cell(MechanicCell(m, c.Key), dim: true)));
             table.Children.Add(new Border { Padding = new Thickness(8, 4), Child = Row(cols, [.. cells]) });
         }
-        stack.Children.Add(Label("Mechanics"));
+        stack.Children.Add(Label(Localization.Text("Mechanics")));
         stack.Children.Add(Panel(table));
         var lines = rows.Select(x => (Name: OnlineService.Text(x["name"]) ?? "?", Step: OnlineService.Num(x["mechanics"]!["step"]) ?? 0,
                 Points: (x["mechanics"]!["timeline"] as JsonArray ?? []).Select(v => OnlineService.Num(v) ?? 0).ToList()))
@@ -101,7 +101,7 @@ public sealed partial class OnlinePage
             var labels = Enumerable.Range(0, longest).Select(i => Clock(i * step / 1000)).ToList();
             var series = lines.Select((l, i) => new ChartSeries(l.Name + "'s damage", DamageChart.Series[i % DamageChart.Series.Length],
                 Enumerable.Range(0, longest).Select(k => { var at = (int)(k * step / l.Step); return at < l.Points.Count ? l.Points[at] : 0; }).ToList())).ToList();
-            stack.Children.Add(Label("Damage taken over the match"));
+            stack.Children.Add(Label(Localization.Text("Damage taken over the match")));
             stack.Children.Add(Charted(new LineChart(labels, series, height: 140)));
         }
         return stack;
@@ -120,8 +120,8 @@ public sealed partial class OnlinePage
             cards.Children.Add(new Border { Margin = new Thickness(0, 0, 10, 10), Width = 200, Child = Look.Card(title, Look.Pulse, new TextBlock { Text = big }, new TextBlock { Text = small }) });
         if (per["dodges"] != null) Add("Dodges", $"{P("dodges"):0.#} a match", $"{M("dodges"):0.#} a minute");
         if (per["dashes"] != null) Add("Dashes", $"{P("dashes"):0.#} a match", $"{M("dashes"):0.#} a minute");
-        if (per["combos"] != null) Add("True combos", $"{P("combos"):0.#} a match", $"{P("combo_damage"):0} damage from combos");
-        if (m["best_combo"] is JsonObject best) Add("Best combo", $"{OnlineService.Num(best["hits"]) ?? 0:0} hits", $"{OnlineService.Num(best["damage"]) ?? 0:0} damage");
+        if (per["combos"] != null) Add(Localization.Text("True combos"), $"{P("combos"):0.#} a match", $"{P("combo_damage"):0} damage from combos");
+        if (m["best_combo"] is JsonObject best) Add(Localization.Text("Best combo"), $"{OnlineService.Num(best["hits"]) ?? 0:0} hits", $"{OnlineService.Num(best["damage"]) ?? 0:0} damage");
         if (OnlineService.Num(m["air_share"]) is { } air) Add("In the air", air.ToString("P0"), $"{P("jumps"):0} jumps a match");
         if (cards.Children.Count == 0) return;
         var total = (int)(OnlineService.Num(m["matches"]) ?? 0);
@@ -130,8 +130,8 @@ public sealed partial class OnlinePage
             Spacing = 6,
             Children =
             {
-                Label("Your mechanics"), cards,
-                Cell($"From {total} {(total == 1 ? "match" : "matches")} that sent them. Only you can see these unless the server makes them public.", 11.5, dim: true),
+                Label(Localization.Text("Your mechanics")), cards,
+                Cell(Localization.Format($"From {total} {(total == 1 ? "match" : "matches")} that sent them. Only you can see these unless the server makes them public."), 11.5, dim: true),
             },
         };
     }

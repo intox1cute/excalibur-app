@@ -33,16 +33,16 @@ public sealed class SetupsPage : UserControl
         var head = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"),
-            Children = { new TextBlock { Text = "Legend setups", FontSize = 30, FontWeight = FontWeight.Bold, Foreground = Look.Brush(Look.Text) } },
+            Children = { new TextBlock { Text = Localization.Text("Legend setups"), FontSize = 30, FontWeight = FontWeight.Bold, Foreground = Look.Brush(Look.Text) } },
         };
         var tools = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 8,
             Children =
             {
-                Look.Secondary("Paste codes", Look.Plus, () => _ = PasteCodes()),
-                Look.Secondary("Import file", Look.Folder, () => _ = ImportFile()),
-                Look.Secondary("Copy all codes", Look.Copy, () => _ = CopyText(SetupLibrary.Export(Shown()), $"Copied {Shown().Count} codes.")),
+                Look.Secondary(Localization.Text("Paste codes"), Look.Plus, () => _ = PasteCodes()),
+                Look.Secondary(Localization.Text("Import file"), Look.Folder, () => _ = ImportFile()),
+                Look.Secondary(Localization.Text("Copy all codes"), Look.Copy, () => _ = CopyText(SetupLibrary.Export(Shown()), Localization.Format($"Copied {Shown().Count} codes."))),
             },
         };
         count.Margin = new Thickness(14, 6, 0, 0);
@@ -50,8 +50,8 @@ public sealed class SetupsPage : UserControl
         Grid.SetColumn(tools, 2);
         head.Children.Add(count);
         head.Children.Add(tools);
-        libraryButton = Look.Nav("Library", Look.Tag, () => { gameView = false; Reload(); });
-        gameButton = Look.Nav("In the game", Look.Play, () => { gameView = true; Reload(); });
+        libraryButton = Look.Nav(Localization.Text("Library"), Look.Tag, () => { gameView = false; Reload(); });
+        gameButton = Look.Nav(Localization.Text("In the game"), Look.Play, () => { gameView = true; Reload(); });
         foreach (var b in new[] { libraryButton, gameButton })
         {
             b.HorizontalAlignment = HorizontalAlignment.Left;
@@ -87,8 +87,8 @@ public sealed class SetupsPage : UserControl
         libraryButton.Classes.Set("selected", !gameView);
         gameButton.Classes.Set("selected", gameView);
         var source = Source();
-        Refill(legend, "Any legend", source.Select(s => s.Legend).Distinct().Order(StringComparer.OrdinalIgnoreCase));
-        Refill(tag, "Any tag", all.SelectMany(s => s.Tags).Distinct().Order(StringComparer.OrdinalIgnoreCase));
+        Refill(legend, Localization.Text("Any legend"), source.Select(s => s.Legend).Distinct().Order(StringComparer.OrdinalIgnoreCase));
+        Refill(tag, Localization.Text("Any tag"), all.SelectMany(s => s.Tags).Distinct().Order(StringComparer.OrdinalIgnoreCase));
         tag.IsVisible = !gameView;
         Apply();
     }
@@ -108,10 +108,10 @@ public sealed class SetupsPage : UserControl
         var keep = (list.SelectedItem as Setup)?.Code();
         var shown = Shown();
         list.ItemsSource = shown;
-        count.Text = $"{all.Count} in the library, {inGame.Sum(kv => kv.Value.Count)} in the game";
-        empty.Text = gameView ? "The game has no saved setups yet. Save one on the legend select screen or send one from the library."
-            : all.Count == 0 ? "No setups yet. Paste BHSETUP1: codes, import a text file of them, or add the game's own from In the game."
-            : "No setup fits these filters.";
+        count.Text = Localization.Format($"{all.Count} in the library, {inGame.Sum(kv => kv.Value.Count)} in the game");
+        empty.Text = gameView ? Localization.Text("The game has no saved setups yet. Save one on the legend select screen or send one from the library.")
+            : all.Count == 0 ? Localization.Text("No setups yet. Paste BHSETUP1: codes, import a text file of them, or add the game's own from In the game.")
+            : Localization.Text("No setup fits these filters.");
         empty.IsVisible = shown.Count == 0;
         list.SelectedItem = shown.FirstOrDefault(s => s.Code() == keep) ?? shown.FirstOrDefault();
         if (list.SelectedItem == null) ShowDetail(null);
@@ -132,7 +132,7 @@ public sealed class SetupsPage : UserControl
 
     Control Row(Setup s)
     {
-        var mark = gameView ? (InLibrary(s) ? "in the library" : "") : (InGame(s) ? "in the game" : "");
+        var mark = gameView ? (InLibrary(s) ? Localization.Text("in the library") : "") : (InGame(s) ? Localization.Text("in the game") : "");
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(4, 6) };
         row.Children.Add(new StackPanel
         {
@@ -153,7 +153,7 @@ public sealed class SetupsPage : UserControl
     {
         if (s == null)
         {
-            detail.Child = new TextBlock { Text = "Pick a setup.", FontSize = 13, Foreground = Look.Brush(Look.Dim) };
+            detail.Child = new TextBlock { Text = Localization.Text("Pick a setup."), FontSize = 13, Foreground = Look.Brush(Look.Dim) };
             return;
         }
         var stack = new StackPanel { Spacing = 8 };
@@ -162,7 +162,7 @@ public sealed class SetupsPage : UserControl
         foreach (var (label, value) in new[]
                  {
                      ("Skin", s.Skin), ("Colour", s.Colour), ("Weapon 1 skin", s.Weapon1), ("Weapon 2 skin", s.Weapon2), ("Sidekick", s.Sidekick),
-                     ("Companion", s.Companion == "" ? "none" : s.Companion), ("KO effect", s.Emitter), ("Stance", s.Stance?.ToString()),
+                     ("Companion", s.Companion == "" ? "none" : s.Companion), (Localization.Text("KO effect"), s.Emitter), ("Stance", s.Stance?.ToString()),
                  })
         {
             if (string.IsNullOrEmpty(value)) continue;
@@ -174,19 +174,19 @@ public sealed class SetupsPage : UserControl
             stack.Children.Add(line);
         }
         var buttons = new WrapPanel { ItemSpacing = 8, LineSpacing = 8, Margin = new Thickness(0, 6, 0, 0) };
-        buttons.Children.Add(Look.Secondary("Copy code", Look.Copy, () => _ = CopyText(s.Code(), "Code copied. Paste it in the game's setup list or send it to a friend.")));
+        buttons.Children.Add(Look.Secondary(Localization.Text("Copy code"), Look.Copy, () => _ = CopyText(s.Code(), Localization.Text("Code copied. Paste it in the game's setup list or send it to a friend."))));
         if (gameView)
         {
             if (!InLibrary(s))
-                buttons.Children.Add(Look.Secondary("Add to library", Look.Plus, () =>
+                buttons.Children.Add(Look.Secondary(Localization.Text("Add to library"), Look.Plus, () =>
                 {
                     library.Save(library.Load().Append(s));
-                    Say("Added to the library.");
+                    Say(Localization.Text("Added to the library."));
                 }));
         }
         else
         {
-            var tags = new TextBox { Text = string.Join(", ", s.Tags), PlaceholderText = "tags, comma separated", Width = 220 };
+            var tags = new TextBox { Text = string.Join(", ", s.Tags), PlaceholderText = Localization.Text("tags, comma separated"), Width = 220 };
             stack.Children.Add(Dim("TAGS"));
             stack.Children.Add(new StackPanel
             {
@@ -194,32 +194,32 @@ public sealed class SetupsPage : UserControl
                 Children =
                 {
                     tags,
-                    Look.Secondary("Save", Look.Check, () =>
+                    Look.Secondary(Localization.Text("Save"), Look.Check, () =>
                     {
                         var list2 = library.Load();
                         var i = list2.FindIndex(x => x.Code() == s.Code());
                         if (i < 0) return;
                         list2[i] = s with { Tags = (tags.Text ?? "").Split(',').Select(t => t.Trim().ToLowerInvariant()).Where(t => t.Length > 0).Distinct().ToList() };
                         library.Save(list2);
-                        Say("Tags saved.");
+                        Say(Localization.Text("Tags saved."));
                     }),
                 },
             });
             var there = InGame(s);
-            buttons.Children.Add(Look.Secondary(there ? "Remove from the game" : "Send to the game", there ? Look.Close : Look.Play, () =>
+            buttons.Children.Add(Look.Secondary(there ? Localization.Text("Remove from the game") : Localization.Text("Send to the game"), there ? Look.Close : Look.Play, () =>
             {
                 var r = there ? library.RemoveFromGame(s) : library.SendToGame(s);
                 Say(r switch
                 {
-                    null => "Excalibur isn't installed, so there is nowhere to send it.",
-                    false => "Saved for later. It's written when Brawlhalla closes.",
-                    _ => there ? "Taken out of the game's setups." : $"Sent. It shows in {s.Legend}'s setup list next time you start the game.",
+                    null => Localization.Text("Excalibur isn't installed, so there is nowhere to send it."),
+                    false => Localization.Text("Saved for later. It's written when Brawlhalla closes."),
+                    _ => there ? Localization.Text("Taken out of the game's setups.") : Localization.Format($"Sent. It shows in {s.Legend}'s setup list next time you start the game."),
                 });
             }));
-            buttons.Children.Add(Look.Secondary("Delete", Look.Trash, () =>
+            buttons.Children.Add(Look.Secondary(Localization.Text("Delete"), Look.Trash, () =>
             {
                 library.Save(library.Load().Where(x => x.Code() != s.Code()));
-                Say("Deleted from the library. Any copy in the game stays.");
+                Say(Localization.Text("Deleted from the library. Any copy in the game stays."));
             }));
         }
         stack.Children.Add(buttons);
@@ -239,7 +239,7 @@ public sealed class SetupsPage : UserControl
     public void ImportText(string text)
     {
         var (added, skipped) = library.Import(text);
-        said.Text = added == 0 && skipped == 0 ? "No BHSETUP1: codes found." : $"Imported {added}" + (skipped > 0 ? $", {skipped} skipped because they were already here or unreadable." : ".");
+        said.Text = added == 0 && skipped == 0 ? Localization.Text("No BHSETUP1: codes found.") : Localization.Format($"Imported {added}") + (skipped > 0 ? Localization.Format($", {skipped} skipped because they were already here or unreadable.") : ".");
         Reload();
     }
 
@@ -252,7 +252,7 @@ public sealed class SetupsPage : UserControl
     async Task ImportFile()
     {
         if (TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage) return;
-        var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions { Title = "Import setup codes", AllowMultiple = true });
+        var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions { Title = Localization.Text("Import setup codes"), AllowMultiple = true });
         var text = string.Join("\n", files.Select(f => f.TryGetLocalPath()).OfType<string>().Select(p =>
         {
             try { return File.ReadAllText(p); } catch (IOException) { return ""; }

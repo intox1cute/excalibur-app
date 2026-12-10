@@ -75,7 +75,7 @@ public static class Releases
         {
             var reset = answer.Headers.TryGetValues("X-RateLimit-Reset", out var r) && long.TryParse(r.FirstOrDefault(), out var at)
                 ? $", it resets at {DateTimeOffset.FromUnixTimeSeconds(at).ToLocalTime():HH:mm}" : "";
-            status += $": GitHub's hourly limit for this network is used up{reset}";
+            status += Localization.Format($": GitHub's hourly limit for this network is used up{reset}");
         }
         throw new HttpRequestException(status, null, answer.StatusCode);
     }
@@ -278,7 +278,7 @@ public static class Releases
         if (new FileInfo(part).Length != asset.Size || await HashAsync(part, cancel) != asset.Sha256)
         {
             File.Delete(part);
-            throw new IOException("The download is damaged. Try again.");
+            throw new IOException(Localization.Text("The download is damaged. Try again."));
         }
         File.Move(part, file, overwrite: true);
     }

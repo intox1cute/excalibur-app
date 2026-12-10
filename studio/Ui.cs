@@ -87,7 +87,7 @@ public sealed class FileTail(int tailBytes = 256 * 1024)
         {
             if (lastLength == -2) return null;
             lastLength = -2;
-            return $"No file yet at {path}.";
+            return Localization.Format($"No file yet at {path}.");
         }
         if (file.Length == lastLength && file.LastWriteTimeUtc == lastWrite) return null;
         lastLength = file.Length;
@@ -102,20 +102,20 @@ public sealed class FileTail(int tailBytes = 256 * 1024)
             if (start > 0)
             {
                 var cut = text.IndexOf('\n');
-                text = "(earlier lines not shown)\n" + (cut >= 0 ? text[(cut + 1)..] : text);
+                text = Localization.Text("(earlier lines not shown)\n") + (cut >= 0 ? text[(cut + 1)..] : text);
             }
             return text.Replace("\r\n", "\n");
         }
         catch (Exception e)
         {
-            return $"Couldn't read {path}: {e.Message}";
+            return Localization.Format($"Couldn't read {path}: {e.Message}");
         }
     }
 }
 
 public static class Ui
 {
-    public static readonly FontFamily Mono = new("Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono, monospace");
+    public static readonly FontFamily Mono = new(Localization.Text("Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono, monospace"));
 
     public static void OnUi(Action action) => Dispatcher.UIThread.Post(action);
 
@@ -133,14 +133,14 @@ public static class Ui
     {
         if (string.IsNullOrWhiteSpace(dir))
         {
-            Say(missing ?? "Brawlhalla wasn't found, so that folder isn't known yet.");
+            Say(missing ?? Localization.Text("Brawlhalla wasn't found, so that folder isn't known yet."));
             return false;
         }
         if (!Directory.Exists(dir))
         {
             if (!create)
             {
-                Say(missing ?? $"That folder isn't there: {dir}");
+                Say(missing ?? Localization.Format($"That folder isn't there: {dir}"));
                 return false;
             }
             if (AppPaths.InOldEngineStorage(dir))
@@ -151,7 +151,7 @@ public static class Ui
             try { Directory.CreateDirectory(dir); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
             {
-                Say($"Couldn't make {dir}: {e.Message}");
+                Say(Localization.Format($"Couldn't make {dir}: {e.Message}"));
                 return false;
             }
         }
@@ -163,7 +163,7 @@ public static class Ui
     {
         if (!File.Exists(file))
         {
-            Say($"That file isn't there any more: {file}");
+            Say(Localization.Format($"That file isn't there any more: {file}"));
             return false;
         }
         if (OperatingSystem.IsWindows() && Path.GetExtension(file).Equals(".json", StringComparison.OrdinalIgnoreCase))
@@ -181,10 +181,10 @@ public static class Ui
             var dir = Path.GetDirectoryName(file);
             if (dir != null && Directory.Exists(dir))
             {
-                Say($"{file} isn't there any more. Opening its folder instead.");
+                Say(Localization.Format($"{file} isn't there any more. Opening its folder instead."));
                 return Open(dir);
             }
-            Say($"That file isn't there any more: {file}");
+            Say(Localization.Format($"That file isn't there any more: {file}"));
             return false;
         }
         if (!OperatingSystem.IsWindows() && !OperatingSystem.IsMacOS()) return Open(Path.GetDirectoryName(file));
@@ -202,10 +202,10 @@ public static class Ui
         }
         catch (Exception e)
         {
-            Say($"Couldn't open {what}: {e.Message}");
+            Say(Localization.Format($"Couldn't open {what}: {e.Message}"));
             return false;
         }
-        Say($"Couldn't open {what}.");
+        Say(Localization.Format($"Couldn't open {what}."));
         return false;
     }
 

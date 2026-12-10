@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -78,7 +79,7 @@ def main(argv: list[str] | None = None) -> int:
              *[f"--{product}-repo={repo}" for product, repo in repos.items()],
              *([f"--mirror={a.mirror}"] if a.mirror else []),
              *([f"--icon={a.icon}"] if a.icon else [])]
-    if subprocess.run(build).returncode != 0:
+    if subprocess.run(build, env={"EXCALIBUR_ACCESS_URL": "https://auth.excaliburlogin.xyz", **os.environ}).returncode != 0:
         return 1
     folder = ROOT / "build" / "release" / f"app-{version}"
     shutil.rmtree(folder, ignore_errors=True)

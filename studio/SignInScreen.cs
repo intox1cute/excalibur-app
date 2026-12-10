@@ -39,11 +39,11 @@ public sealed class SignInScreen : Panel
                 Children =
                 {
                     new Viewbox { Width = 21, Height = 21, Child = mark },
-                    new TextBlock { Text = "Sign in with Discord", Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center }
+                    new TextBlock { Text = Localization.Text("Sign in with Discord"), Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center }
                 }
             }
         };
-        Status.Text = configured ? "Checking access…" : "The sign-in service is not configured for this build.";
+        Status.Text = configured ? Localization.Text("Checking access…") : Localization.Text("The sign-in service is not configured for this build.");
         Children.Add(new Border
         {
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,

@@ -35,21 +35,21 @@ public static class GameUpdatePreparation
 
     public static string? ReleaseBlocker(string? report, string? repository)
     {
-        if (report == null || repository == null) return "Prepare a local report first.";
+        if (report == null || repository == null) return Localization.Text("Prepare a local report first.");
         try
         {
             var expected = (string?)JsonNode.Parse(File.ReadAllText(Path.Combine(report, "protocol.json")))?["steam_sha256"];
             var versionFile = File.ReadAllText(Path.Combine(repository, "tools", "player_kit.py"));
             var version = Regex.Match(versionFile, "(?m)^VERSION\\s*=\\s*\"([^\"]+)\"").Groups[1].Value;
-            if (expected == null || version.Length == 0) return "The report or build version cannot be read.";
+            if (expected == null || version.Length == 0) return Localization.Text("The report or build version cannot be read.");
             var swf = Path.Combine(repository, "versions", version, "BrawlhallaAir.swf");
             if (!File.Exists(swf) || Hash(swf) != expected)
-                return $"Publishing is locked: the client build still targets {version}. Port and test the new Steam client first.";
+                return Localization.Format($"Publishing is locked: the client build still targets {version}. Port and test the new Steam client first.");
             return null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
         {
-            return "Publishing is locked: " + e.Message;
+            return Localization.Text("Publishing is locked: ") + e.Message;
         }
     }
 
@@ -74,25 +74,25 @@ public static class GameUpdatePreparation
 
     public static async Task<string> PrepareAsync(string baseline, string steam, string repository, string python, IProgress<string> progress)
     {
-        if (!ValidRepository(repository)) throw new InvalidOperationException("Choose the excalibur-engine source repository first.");
+        if (!ValidRepository(repository)) throw new InvalidOperationException(Localization.Text("Choose the excalibur-engine source repository first."));
         if (!GameFinder.IsGame(baseline) || !GameFinder.IsGame(steam))
-            throw new InvalidOperationException("Both the installed Excalibur baseline and Steam game must be available.");
+            throw new InvalidOperationException(Localization.Text("Both the installed Excalibur baseline and Steam game must be available."));
         var report = Path.Combine(Reports, DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N")[..8]);
         Directory.CreateDirectory(report);
         var snapshot = Path.Combine(report, "snapshot");
         Directory.CreateDirectory(snapshot);
         await Task.Run(() =>
         {
-            progress.Report("Reading the installed baseline and Steam patch...");
+            progress.Report(Localization.Text("Reading the installed baseline and Steam patch..."));
             File.Copy(Path.Combine(baseline, "BrawlhallaAir.swf"), Path.Combine(snapshot, "baseline.swf"));
             File.Copy(Path.Combine(steam, "BrawlhallaAir.swf"), Path.Combine(snapshot, "steam.swf"));
             foreach (var archive in new[] { "Game", "Init" })
                 File.Copy(Path.Combine(steam, archive + ".swz"), Path.Combine(snapshot, archive + ".swz"));
             foreach (var name in new[] { "Game.swz", "Init.swz" })
                 if (Hash(Path.Combine(snapshot, name)) != Hash(Path.Combine(steam, name)))
-                    throw new IOException("Steam changed its game files during analysis. Wait for its download to finish and retry.");
+                    throw new IOException(Localization.Text("Steam changed its game files during analysis. Wait for its download to finish and retry."));
             if (Hash(Path.Combine(snapshot, "steam.swf")) != Hash(Path.Combine(steam, "BrawlhallaAir.swf")))
-                throw new IOException("Steam changed BrawlhallaAir.swf during analysis. Wait for its download to finish and retry.");
+                throw new IOException(Localization.Text("Steam changed BrawlhallaAir.swf during analysis. Wait for its download to finish and retry."));
             ExtractTables(snapshot, report, progress);
         });
         await RunToolAsync(repository, python, "prepare_update.py",
@@ -100,7 +100,7 @@ public static class GameUpdatePreparation
         if (!File.Exists(Path.Combine(report, "protocol.json"))) throw new IOException("The analyzer did not produce a protocol report.");
         await File.AppendAllTextAsync(Path.Combine(report, "README.md"),
             "\n## Imported tables\n\nGame/ and Init/ are in tables/. The first archive entry for each table is the active copy, matching the launcher's existing table reader. Additional same-name entries are preserved as .variant2, .variant3, etc. Review season variants before applying. tables.json lists every file and checksum.\n");
-        progress.Report("Ready for review. Open the report before applying the game tables.");
+        progress.Report(Localization.Text("Ready for review. Open the report before applying the game tables."));
         return report;
     }
 
@@ -146,7 +146,7 @@ public static class GameUpdatePreparation
                 var text = Encoding.UTF8.GetString(entry).TrimStart('\uFEFF');
                 if (GameTables.Name(text) is not { } named) continue;
                 if (!Regex.IsMatch(named.Name, @"\A[A-Za-z0-9_.-]+\z") || named.Name is "." or "..")
-                    throw new InvalidDataException("Unsafe game table name in " + archive);
+                    throw new InvalidDataException(Localization.Text("Unsafe game table name in ") + archive);
                 var extension = named.Xml ? ".xml" : ".csv";
                 var name = named.Name.EndsWith(extension, StringComparison.OrdinalIgnoreCase) ? named.Name : named.Name + extension;
                 var relative = archive + "/" + name;
@@ -166,7 +166,7 @@ public static class GameUpdatePreparation
                 count++;
             }
             if (count == 0) throw new InvalidDataException(archive + ".swz did not contain named tables.");
-            progress.Report($"Extracted {count} {archive} tables, including {variants} same-name variants.");
+            progress.Report(Localization.Format($"Extracted {count} {archive} tables, including {variants} same-name variants."));
         }
         File.WriteAllText(Path.Combine(report, "tables.json"), JsonSerializer.Serialize(new
         {
@@ -177,16 +177,16 @@ public static class GameUpdatePreparation
     public static async Task ApplyTablesAsync(string report, string python)
     {
         if (TablesAlreadyApplied(report))
-            throw new InvalidOperationException("These game tables are already active on this PC.");
-        if (!HostedServer.Downloaded) throw new InvalidOperationException("Download the server in this launcher first.");
+            throw new InvalidOperationException(Localization.Text("These game tables are already active on this PC."));
+        if (!HostedServer.Downloaded) throw new InvalidOperationException(Localization.Text("Download the server in this launcher first."));
         if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("BH_GAME_DATA")))
-            throw new InvalidOperationException("BH_GAME_DATA overrides the server settings. Update or remove that environment variable before applying tables here.");
+            throw new InvalidOperationException(Localization.Text("BH_GAME_DATA overrides the server settings. Update or remove that environment variable before applying tables here."));
         var manifest = JsonNode.Parse(File.ReadAllText(Path.Combine(report, "tables.json")))!.AsObject();
         var protocol = JsonNode.Parse(File.ReadAllText(Path.Combine(report, "protocol.json")))!;
         if ((string?)manifest["steam_swf_sha256"] != (string?)protocol["steam_sha256"])
-            throw new InvalidDataException("The tables and protocol report belong to different game builds.");
+            throw new InvalidDataException(Localization.Text("The tables and protocol report belong to different game builds."));
         var files = manifest["files"]!.AsObject();
-        if (files.Count == 0) throw new InvalidDataException("No tables were prepared.");
+        if (files.Count == 0) throw new InvalidDataException(Localization.Text("No tables were prepared."));
         var target = Path.Combine(HostedServer.Folder, "data", "game-imports", Guid.NewGuid().ToString("N"));
         await Task.Run(() =>
         {
@@ -195,9 +195,9 @@ public static class GameUpdatePreparation
                 var parts = relative.Split('/');
                 if (parts.Length != 2 || parts[0] is not ("Game" or "Init")
                     || !Regex.IsMatch(parts[1], @"\A[A-Za-z0-9_.-]+\z") || parts[1] is "." or "..")
-                    throw new InvalidDataException("Unsafe table path.");
+                    throw new InvalidDataException(Localization.Text("Unsafe table path."));
                 var source = Path.Combine(report, "tables", parts[0], parts[1]);
-                if (Hash(source) != (string?)expected) throw new InvalidDataException("A prepared table changed after analysis: " + relative);
+                if (Hash(source) != (string?)expected) throw new InvalidDataException(Localization.Text("A prepared table changed after analysis: ") + relative);
                 var destination = Path.Combine(target, parts[0], parts[1]);
                 Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
                 File.Copy(source, destination);
@@ -212,9 +212,9 @@ public static class GameUpdatePreparation
         {
             var status = await ServerStatus.FetchAsync(HostedServer.Address);
             if (status == null || status.Players != 0)
-                throw new InvalidOperationException("Stop the server or wait for all players to leave before applying game tables.");
+                throw new InvalidOperationException(Localization.Text("Stop the server or wait for all players to leave before applying game tables."));
             await HostedServer.StopAsync();
-            if (HostedServer.Running) throw new InvalidOperationException("The server did not stop.");
+            if (HostedServer.Running) throw new InvalidOperationException(Localization.Text("The server did not stop."));
         }
         var configFile = Path.Combine(HostedServer.Folder, "config.local.json");
         try

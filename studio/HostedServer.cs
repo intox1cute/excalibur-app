@@ -172,7 +172,7 @@ public static class HostedServer
                 failed.Add(label);
             }
         }
-        return failed.Count == 0 ? null : $"Couldn't stop {string.Join(", ", failed)}. Try running the app as administrator, unless it's part of Windows.";
+        return failed.Count == 0 ? null : Localization.Format($"Couldn't stop {string.Join(", ", failed)}. Try running the app as administrator, unless it's part of Windows.");
     }
 
     static bool ListenerIsOurs(int port)
@@ -217,7 +217,7 @@ public static class HostedServer
     public static async Task<List<(string Name, string Address)>> AddressesAsync()
     {
         var port = Port;
-        var list = new List<(string, string)> { ("This PC", $"127.0.0.1:{port}") };
+        var list = new List<(string, string)> { (Localization.Text("This PC"), $"127.0.0.1:{port}") };
         try
         {
             foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
@@ -229,7 +229,7 @@ public static class HostedServer
                 foreach (var a in props.UnicastAddresses)
                 {
                     if (a.Address.AddressFamily == AddressFamily.InterNetwork)
-                        list.Add((zerotier ? "ZeroTier" : "Local network", $"{a.Address}:{port}"));
+                        list.Add((zerotier ? "ZeroTier" : Localization.Text("Local network"), $"{a.Address}:{port}"));
                 }
             }
         }
@@ -290,7 +290,7 @@ public static class HostedServer
 
     public static void Start(string python)
     {
-        if (!Downloaded) throw new InvalidOperationException("Download the server first.");
+        if (!Downloaded) throw new InvalidOperationException(Localization.Text("Download the server first."));
         if (Running) return;
         startedWith = python;
         if (OperatingSystem.IsWindows())
@@ -339,7 +339,7 @@ public static class ServerStatus
 
     public static async Task<ServerEntry> SelectRegionAsync(IReadOnlyList<ServerEntry> regions)
     {
-        if (regions.Count == 0) throw new InvalidOperationException("No Excalibur regions are configured.");
+        if (regions.Count == 0) throw new InvalidOperationException(Localization.Text("No Excalibur regions are configured."));
         if (regions.Count == 1) return regions[0];
 
         var statuses = await Task.WhenAll(regions.Select(async region =>
@@ -364,7 +364,7 @@ public static class ServerStatus
                 var info = JsonNode.Parse(await http.GetStringAsync(url))!;
                 var activity = info["activity"] as JsonObject;
                 var shown = Shown.Select(k => (k, activity?[k]?.GetValue<int>() ?? 0)).Where(a => a.Item2 > 0).ToList();
-                return new ServerInfo((string?)info["name"] ?? "Excalibur server", info["players"]?.GetValue<int>() ?? 0, shown,
+                return new ServerInfo((string?)info["name"] ?? Localization.Text("Excalibur server"), info["players"]?.GetValue<int>() ?? 0, shown,
                     info["sign_in"]?.GetValue<bool>() ?? false, info["whitelist"]?.GetValue<bool>() ?? false,
                     url.StartsWith("https://", StringComparison.OrdinalIgnoreCase));
             }

@@ -12,8 +12,8 @@ public static class InstallPlace
             StringComparison.OrdinalIgnoreCase);
 
     public static string Describe(string place) => place == Steam
-        ? "Steam's Play button starts Excalibur. Only Excalibur's Brawlhalla.exe goes in Steam's folder."
-        : "Excalibur runs from its own copy of the game, started from this app. Steam's folder isn't touched.";
+        ? Localization.Text("Steam's Play button starts Excalibur. Only Excalibur's Brawlhalla.exe goes in Steam's folder.")
+        : Localization.Text("Excalibur runs from its own copy of the game, started from this app. Steam's folder isn't touched.");
 
     public static bool NeedsAsking(Settings settings, string? game, bool updating) =>
         !updating && settings.InstallPlace == null && game != null && GameFinder.IsSteamInstall(game);

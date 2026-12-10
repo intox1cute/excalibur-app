@@ -25,13 +25,13 @@ public sealed class GameUpdatePanel : UserControl
         if (Directory.Exists(GameUpdatePreparation.Reports))
             report = Directory.EnumerateDirectories(GameUpdatePreparation.Reports).OrderDescending()
                 .FirstOrDefault(p => File.Exists(Path.Combine(p, "protocol.json")) && File.Exists(Path.Combine(p, "tables.json")));
-        prepare = Look.Secondary("Prepare local update", Look.Refresh, () => _ = Prepare());
-        apply = Look.Secondary("Apply game tables locally", Look.Download, () => _ = Apply());
-        build = Look.Secondary("Build client locally", Look.Refresh, () => _ = Build());
-        commit = Look.Secondary("Commit reviewed sources", Look.Tag, () => _ = Commit());
-        publish = Look.Secondary("Publish to GitHub", Look.Tag, () => _ = Publish());
-        choose = Look.Secondary("Choose engine repository", Look.Folder, () => _ = ChooseRepository());
-        open = Look.Secondary("Open report", Look.Logs, () => _ = OpenReport());
+        prepare = Look.Secondary(Localization.Text("Prepare local update"), Look.Refresh, () => _ = Prepare());
+        apply = Look.Secondary(Localization.Text("Apply game tables locally"), Look.Download, () => _ = Apply());
+        build = Look.Secondary(Localization.Text("Build client locally"), Look.Refresh, () => _ = Build());
+        commit = Look.Secondary(Localization.Text("Commit reviewed sources"), Look.Tag, () => _ = Commit());
+        publish = Look.Secondary(Localization.Text("Publish to GitHub"), Look.Tag, () => _ = Publish());
+        choose = Look.Secondary(Localization.Text("Choose engine repository"), Look.Folder, () => _ = ChooseRepository());
+        open = Look.Secondary(Localization.Text("Open report"), Look.Logs, () => _ = OpenReport());
         Content = new StackPanel
         {
             Spacing = 9, Margin = new Avalonia.Thickness(0, 8, 0, 8),
@@ -39,7 +39,7 @@ public sealed class GameUpdatePanel : UserControl
             {
                 new TextBlock
                 {
-                    Text = "Analyze Steam locally, apply server tables, and review client/protocol changes. After porting them, build and test the client locally, commit reviewed sources, then publish the tested kit to GitHub. Players receive Update after a compatible release is published.",
+                    Text = Localization.Text("Analyze Steam locally, apply server tables, and review client/protocol changes. After porting them, build and test the client locally, commit reviewed sources, then publish the tested kit to GitHub. Players receive Update after a compatible release is published."),
                     TextWrapping = TextWrapping.Wrap, MaxWidth = 760, Foreground = Look.Brush(Look.Dim),
                 },
                 MainWindow.Row(prepare, open), MainWindow.Row(apply, build), MainWindow.Row(commit, publish), choose, status, output,
@@ -64,21 +64,21 @@ public sealed class GameUpdatePanel : UserControl
         publish.IsEnabled = !busy && report != null && repository != null && blocker == null;
         open.IsEnabled = !busy && report != null;
         if (!busy) status.Text = blocker ?? (report != null ? GameUpdatePreparation.TablesAlreadyApplied(report)
-                ? "Local tables applied. Review the report and port the client/server changes before publishing."
-                : "Report ready. Review it and apply the local server tables."
-            : repository == null ? "Choose your excalibur-engine source folder to enable analysis."
-            : "Ready to prepare a local update.");
+                ? Localization.Text("Local tables applied. Review the report and port the client/server changes before publishing.")
+                : Localization.Text("Report ready. Review it and apply the local server tables.")
+            : repository == null ? Localization.Text("Choose your excalibur-engine source folder to enable analysis.")
+            : Localization.Text("Ready to prepare a local update."));
     }
 
     async Task OpenReport()
     {
         if (report == null || busy) return;
         var path = Path.Combine(report, "README.md");
-        if (!File.Exists(path)) { status.Text = "Report file is missing: " + path; return; }
+        if (!File.Exists(path)) { status.Text = Localization.Text("Report file is missing: ") + path; return; }
         var owner = TopLevel.GetTopLevel(this) as Window;
         var dialog = new Window
         {
-            Title = "Excalibur update report", Width = 820, Height = 650, MinWidth = 480, MinHeight = 360,
+            Title = Localization.Text("Excalibur update report"), Width = 820, Height = 650, MinWidth = 480, MinHeight = 360,
             WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Look.Brush(Look.Panel),
         };
         var body = new TextBox
@@ -87,8 +87,8 @@ public sealed class GameUpdatePanel : UserControl
             TextWrapping = TextWrapping.Wrap,
         };
         var buttons = MainWindow.Row(
-            Look.Secondary("Open report folder", Look.Folder, () => Ui.Open(report)),
-            Look.Secondary("Close", Look.Stop, () => dialog.Close()));
+            Look.Secondary(Localization.Text("Open report folder"), Look.Folder, () => Ui.Open(report)),
+            Look.Secondary(Localization.Text("Close"), Look.Stop, () => dialog.Close()));
         DockPanel.SetDock(buttons, Dock.Bottom);
         dialog.Content = new DockPanel
         {
@@ -104,9 +104,9 @@ public sealed class GameUpdatePanel : UserControl
         if (busy) return;
         var picker = TopLevel.GetTopLevel(this)?.StorageProvider;
         if (picker == null) return;
-        var folders = await picker.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Excalibur engine source repository" });
+        var folders = await picker.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = Localization.Text("Excalibur engine source repository") });
         if (folders.FirstOrDefault()?.TryGetLocalPath() is not { } folder) return;
-        if (!GameUpdatePreparation.ValidRepository(folder)) { status.Text = "This folder needs tools/prepare_update.py."; return; }
+        if (!GameUpdatePreparation.ValidRepository(folder)) { status.Text = Localization.Text("This folder needs tools/prepare_update.py."); return; }
         repository = folder;
         var settings = Settings.Load();
         settings.DeveloperEngineFolder = folder;
@@ -119,7 +119,7 @@ public sealed class GameUpdatePanel : UserControl
         if (busy || repository == null) return;
         if (game() is not { } baseline || GameFinder.SteamInstall() is not { } steam)
         {
-            status.Text = "Select your installed Excalibur baseline and keep Brawlhalla installed in Steam.";
+            status.Text = Localization.Text("Select your installed Excalibur baseline and keep Brawlhalla installed in Steam.");
             return;
         }
         busy = true; report = null; output.Text = "";
@@ -131,7 +131,7 @@ public sealed class GameUpdatePanel : UserControl
             if (HostedServer.Downloaded && !GameUpdatePreparation.TablesAlreadyApplied(report))
             {
                 await GameUpdatePreparation.ApplyTablesAsync(report, engine.Python ?? Project.Find().Python);
-                output.Text += "Game tables applied locally. Client and protocol changes still require review." + Environment.NewLine;
+                output.Text += Localization.Text("Game tables applied locally. Client and protocol changes still require review.") + Environment.NewLine;
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or SwzException or System.ComponentModel.Win32Exception or System.Text.Json.JsonException)
@@ -149,7 +149,7 @@ public sealed class GameUpdatePanel : UserControl
         try
         {
             await GameUpdatePreparation.ApplyTablesAsync(report, engine.Python ?? Project.Find().Python);
-            output.Text += "Server game tables applied locally. The previous data folder is retained." + Environment.NewLine;
+            output.Text += Localization.Text("Server game tables applied locally. The previous data folder is retained.") + Environment.NewLine;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception or System.Text.Json.JsonException)
         {
@@ -183,7 +183,7 @@ public sealed class GameUpdatePanel : UserControl
         {
             await GameUpdatePreparation.BuildClientAsync(repository, engine.Python ?? Project.Find().Python,
                 new Progress<string>(line => { status.Text = line; output.Text += line + Environment.NewLine; }));
-            output.Text += "Local client kit built. Test launching the updated game before publishing." + Environment.NewLine;
+            output.Text += Localization.Text("Local client kit built. Test launching the updated game before publishing.") + Environment.NewLine;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
         { output.Text += e.Message + Environment.NewLine; }

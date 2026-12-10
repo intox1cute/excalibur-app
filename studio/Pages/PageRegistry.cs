@@ -12,7 +12,7 @@ public sealed class PageRegistry
 
     public PageRegistry Add(string key, string title, string icon, Func<Control> make)
     {
-        if (pages.Any(p => p.Key == key)) throw new InvalidOperationException($"Page {key} is registered twice.");
+        if (pages.Any(p => p.Key == key)) throw new InvalidOperationException(Localization.Format($"Page {key} is registered twice."));
         pages.Add(new PageInfo(key, title, icon, make));
         return this;
     }

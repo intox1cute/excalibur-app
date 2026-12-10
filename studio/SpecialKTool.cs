@@ -36,7 +36,7 @@ public static class SpecialKTool
         http.DefaultRequestHeaders.UserAgent.ParseAdd("ExcaliburApp/1.0");
         http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
         var release = JsonNode.Parse(await http.GetStringAsync(LatestUrl));
-        var asset = Pick(release) ?? throw new InvalidOperationException("Its latest release has no download I can use.");
+        var asset = Pick(release) ?? throw new InvalidOperationException(Localization.Text("Its latest release has no download I can use."));
         latest = asset;
         checkedAt = DateTime.UtcNow;
         return asset;
@@ -106,7 +106,7 @@ public static class SpecialKTool
 
     public static async Task<string?> DownloadAsync()
     {
-        if (Busy) return "It's already downloading.";
+        if (Busy) return Localization.Text("It's already downloading.");
         Busy = true;
         string? archive = null;
         try
@@ -125,11 +125,11 @@ public static class SpecialKTool
                 await using var output = File.Create(archive);
                 await input.CopyToAsync(output);
             }
-            if (asset.Size > 0 && new FileInfo(archive).Length != asset.Size) return "The download was cut short. Try again.";
+            if (asset.Size > 0 && new FileInfo(archive).Length != asset.Size) return Localization.Text("The download was cut short. Try again.");
             if (asset.Sha256 != null)
             {
                 await using var check = File.OpenRead(archive);
-                if (Convert.ToHexStringLower(await SHA256.HashDataAsync(check)) != asset.Sha256) return "The download doesn't match GitHub's checksum. Try again.";
+                if (Convert.ToHexStringLower(await SHA256.HashDataAsync(check)) != asset.Sha256) return Localization.Text("The download doesn't match GitHub's checksum. Try again.");
             }
             if (await Task.Run(() => Extract(archive, Dll)) is { } why) return why;
             File.WriteAllText(VersionFile, asset.Tag);
@@ -139,7 +139,7 @@ public static class SpecialKTool
                                       or System.Text.Json.JsonException or InvalidOperationException or NotSupportedException
                                       or SharpCompress.Common.ExtractionException or SharpCompress.Common.ArchiveException)
         {
-            return e is TaskCanceledException ? "GitHub didn't answer in time." : e.Message;
+            return e is TaskCanceledException ? Localization.Text("GitHub didn't answer in time.") : e.Message;
         }
         finally
         {

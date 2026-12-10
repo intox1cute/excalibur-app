@@ -79,14 +79,14 @@ public sealed class MainWindow : Window
         Look.Apply(Styles);
         detail.PropertyChanged += (_, e) => { if (e.Property == TextBlock.TextProperty) detail.IsVisible = !string.IsNullOrEmpty(detail.Text); };
 
-        main = Look.Primary("Install", Look.Download, () => mainAction());
+        main = Look.Primary(Localization.Text("Install"), Look.Download, () => mainAction());
         gear = RoundButton(Look.Cog);
-        ToolTip.SetTip(gear, "Game settings");
+        ToolTip.SetTip(gear, Localization.Text("Game settings"));
         gear.Click += (_, _) => ToggleGameSettings(true);
-        stop =Look.Secondary("Stop", Look.Stop, () => cancel?.Cancel());
-        appUpdate = Look.Secondary("App update available", Look.Download, () => _ = UpdateApp());
+        stop =Look.Secondary(Localization.Text("Stop"), Look.Stop, () => cancel?.Cancel());
+        appUpdate = Look.Secondary(Localization.Text("App update available"), Look.Download, () => _ = UpdateApp());
         modeExcalibur = ModeButton("Excalibur", false);
-        modeOfficial = ModeButton("Official servers", true);
+        modeOfficial = ModeButton(Localization.Text("Official servers"), true);
         official = !EngineKit.OfficialPaused && project.Settings.Mode != "excalibur";
         if (EngineKit.OfficialPaused && project.Settings.Mode != "excalibur")
         {
@@ -106,16 +106,16 @@ public sealed class MainWindow : Window
         };
         idle = Idle();
         home = new HomePage(appUpdate, idle, progress,
-            Look.Card("Version", Look.Tag, versionValue, versionSub,
-                Look.Link("What's new", Look.Logs, () => _ = ShowNotes(official ? Product.Official : Product.Excalibur))),
-            Look.Card("Brawlhalla", Look.Folder, gameValue, gameSub, Look.Link("Open folder", Look.Folder, () => Ui.Open(game, missing: "Brawlhalla wasn't found. Pick its folder in Settings."))),
-            Look.Card("Recent runs", Look.Pulse, runsValue, runsSub, Look.Link("View logs", Look.Logs, () => Show("logs"))));
+            Look.Card(Localization.Text("Version"), Look.Tag, versionValue, versionSub,
+                Look.Link(Localization.Text("What's new"), Look.Logs, () => _ = ShowNotes(official ? Product.Official : Product.Excalibur))),
+            Look.Card("Brawlhalla", Look.Folder, gameValue, gameSub, Look.Link(Localization.Text("Open folder"), Look.Folder, () => Ui.Open(game, missing: Localization.Text("Brawlhalla wasn't found. Pick its folder in Settings.")))),
+            Look.Card(Localization.Text("Recent runs"), Look.Pulse, runsValue, runsSub, Look.Link(Localization.Text("View logs"), Look.Logs, () => Show("logs"))));
         gameSettings = new GameSettingsPanel(new GameSettings(state),
             new SettingsActions(() => ToggleGameSettings(false), () => _ = Install(fresh: true), MoveEngine, () => working,
                 async () =>
                 {
                     var why = await SwitchPlace();
-                    if (why != null) Notify("Didn't switch", why, NotificationType.Warning);
+                    if (why != null) Notify(Localization.Text("Didn't switch"), why, NotificationType.Warning);
                     return why;
                 },
                 () => _ = CleanRebuild(), () => official ? latestOfficial != null : latest != null,
@@ -123,19 +123,31 @@ public sealed class MainWindow : Window
                 () => access.Owner, SelectManagedRegion)) { IsVisible = false };
         home.AddOverlay(gameSettings);
         state.Changed += gameSettings.Refresh;
-        pages.Add("home", "Home", Look.Home, () => home)
-            .Add("replays", "Replays", Look.Play, () => new ReplaysPage(new ReplayLibrary(state), state))
-            .Add("mods", "Mods", Look.Wrench, () => new ModsPage(new ModLibrary(state), state))
-            .Add("online", "Online", Look.Pulse, () => onlinePage ??= MakeOnline())
-            .Add("server", "Server", Look.Server, () => new ServerPage(engine, () => game, () => latest))
-            .Add("logs", "Logs", Look.Logs, () => new LogsPage(game, log))
-            .Add("settings", "Settings", Look.Tune, () => new SettingsPage(SettingsModel()));
-        pages.Add("players", "Players", Look.Pulse, access.Players);
+        pages.Add("home", Localization.Text("Home"), Look.Home, () => home)
+            .Add("replays", Localization.Text("Replays"), Look.Play, () => new ReplaysPage(new ReplayLibrary(state), state))
+            .Add("mods", Localization.Text("Mods"), Look.Wrench, () => new ModsPage(new ModLibrary(state), state))
+            .Add("online", Localization.Text("Online"), Look.Pulse, () => onlinePage ??= MakeOnline())
+            .Add("server", Localization.Text("Server"), Look.Server, () => new ServerPage(engine, () => game, () => latest))
+            .Add("logs", Localization.Text("Logs"), Look.Logs, () => new LogsPage(game, log))
+            .Add("settings", Localization.Text("Settings"), Look.Tune, () => new SettingsPage(SettingsModel()));
+        pages.Add("players", Localization.Text("Players"), Look.Pulse, access.Players);
         foreach (var p in pages.All) nav[p.Key] = Look.Nav(p.Title, p.Icon, () => Show(p.Key));
 
         Grid.SetColumn(page, 1);
-        page.Margin = new Thickness(26, 24, 26, 24);
-        Content = new Grid { ColumnDefinitions = new ColumnDefinitions("232,*"), Children = { Sidebar(), page, Toast() } };
+        page.Margin = new Thickness(26, 0, 26, 24);
+        var selector = Localization.Selector(this, () => !working && !startingGame);
+        selector.Margin = new Thickness(0, 10, 26, 0);
+        Grid.SetColumn(selector, 1);
+        Grid.SetRow(page, 1);
+        var sidebar = Sidebar();
+        Grid.SetRowSpan(sidebar, 2);
+        var toast = Toast();
+        Grid.SetRowSpan(toast, 2);
+        Content = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("232,*"), RowDefinitions = new RowDefinitions("50,*"),
+            Children = { sidebar, selector, page, toast }
+        };
 
         game = GameFinder.Find(project.Settings);
         if (game != null && !EngineKit.OfficialPaused && project.Settings.Mode == null && EngineKit.Installed(game) != null)
@@ -166,14 +178,25 @@ public sealed class MainWindow : Window
     }
 
 
+    Action? refreshLanguage;
+    public void RefreshLanguage() => refreshLanguage?.Invoke();
+
     void ConfigureAccess(Grid shell)
     {
         var client = access;
         var gate = new SignInScreen(game ?? GameFinder.SteamInstall(), configured: true);
+        bool signingIn = false;
+        var signInContent = Localization.WithSelector(this, gate, () => !signingIn);
         var status = gate.Status;
         var button = gate.SignIn;
         button.IsVisible = false;
-        Content = gate;
+        Content = null;
+        refreshLanguage = () =>
+        {
+            Localization.Refresh(shell);
+            Localization.Refresh(signInContent);
+            if (Content == shell) { Show(current); Refresh(); }
+        };
         bool busy = false;
         bool? wasAdmin = null;
         async Task Check(bool login)
@@ -185,7 +208,8 @@ public sealed class MainWindow : Window
             {
                 if (login)
                 {
-                    status.Text = "Finish signing in with Discord in your browser.";
+                    signingIn = true;
+                    status.Text = Localization.Text("Finish signing in with Discord in your browser.");
                     await client.SignIn();
                 }
                 else await client.Refresh();
@@ -196,24 +220,24 @@ public sealed class MainWindow : Window
                 else if (client.Admin && wasAdmin != client.Owner && current == "players") Show("players");
                 wasAdmin = client.Owner;
                 RefreshProfile();
-                Content = client.Approved ? shell : gate;
+                Content = client.Approved ? shell : signInContent;
                 if (client.Approved) Refresh();
                 button.IsVisible = client.Account == null;
                 status.Text = (string?)client.Account?["status"] switch
                 {
-                    "pending" => "Thanks. Your request is awaiting review.",
-                    "rejected" => "Your request was declined. You can try again if the administrator reopens it.",
-                    "banned" => "Access to Excalibur has been suspended.",
-                    _ => "Sign in with Discord to request access."
+                    "pending" => Localization.Text("Thanks. Your request is awaiting review."),
+                    "rejected" => Localization.Text("Your request was declined. You can try again if the administrator reopens it."),
+                    "banned" => Localization.Text("Access to Excalibur has been suspended."),
+                    _ => Localization.Text("Sign in with Discord to request access.")
                 };
             }
             catch (Exception)
             {
-                Content = gate;
+                Content = signInContent;
                 button.IsVisible = client.Account == null;
-                status.Text = "Could not confirm access. Check your connection and try again.";
+                status.Text = Localization.Text("Could not confirm access. Check your connection and try again.");
             }
-            finally { busy = false; button.IsEnabled = true; }
+            finally { busy = false; signingIn = false; button.IsEnabled = true; }
         }
         button.Click += async (_, _) => await Check(true);
         Opened += async (_, _) => await Check(false);
@@ -248,7 +272,7 @@ public sealed class MainWindow : Window
     {
         profileName.Text = (string?)access.Account?["discord_name"];
         ToolTip.SetTip(profileName, profileName.Text);
-        profileRole.Text = access.Admin ? "Admin" : "Player";
+        profileRole.Text = access.Admin ? Localization.Text("Admin") : Localization.Text("Player");
         profileRole.Foreground = Look.Brush(access.Admin ? Look.Accent : Look.Dim);
         var key = access.AvatarKey;
         if (profileAvatarKey == key) return;
@@ -285,8 +309,8 @@ public sealed class MainWindow : Window
 
     async Task<string?> MoveEngine(string target)
     {
-        if (game == null || working) return "Wait for the app to finish what it's doing.";
-        if (GameFinder.GameRunning()) return "Close Brawlhalla first.";
+        if (game == null || working) return Localization.Text("Wait for the app to finish what it's doing.");
+        if (GameFinder.GameRunning()) return Localization.Text("Close Brawlhalla first.");
         working = true;
         string? failure = null;
         try
@@ -304,7 +328,7 @@ public sealed class MainWindow : Window
             working = false;
             Refresh();
         }
-        if (failure == null) Notify("Engine moved", $"Excalibur's engine is now in {target}. Saves and settings came with it.", NotificationType.Information);
+        if (failure == null) Notify(Localization.Text("Engine moved"), Localization.Format($"Excalibur's engine is now in {target}. Saves and settings came with it."), NotificationType.Information);
         return failure;
     }
 
@@ -325,7 +349,7 @@ public sealed class MainWindow : Window
             Refresh();
         }
         if (moved != null)
-            Notify("Excalibur moved out of the game folder", $"Its engine, saves and Steam's original Brawlhalla.exe are now in {moved}. Only Excalibur's Brawlhalla.exe and the mods folder stay in the game folder.",
+            Notify(Localization.Text("Excalibur moved out of the game folder"), Localization.Format($"Its engine, saves and Steam's original Brawlhalla.exe are now in {moved}. Only Excalibur's Brawlhalla.exe and the mods folder stay in the game folder."),
                 NotificationType.Information);
     }
 
@@ -364,16 +388,16 @@ public sealed class MainWindow : Window
             pausedFor = target ?? "";
             if (removed)
             {
-                log.Append("Official servers are paused, so Official was removed" + (onlyOfficial ? " and Brawlhalla is Steam's own game again" : "")
-                           + ". Its saves are kept.");
-                Notify("Official servers paused", onlyOfficial
-                    ? "Official servers are paused for now, so Official was removed and Brawlhalla is Steam's own game again. You can install Excalibur any time."
-                    : "Official servers are paused for now, so Official was removed. Excalibur works as usual.", NotificationType.Information);
+                log.Append(Localization.Text("Official servers are paused, so Official was removed") + (onlyOfficial ? Localization.Text(" and Brawlhalla is Steam's own game again") : "")
+                           + Localization.Text(". Its saves are kept."));
+                Notify(Localization.Text("Official servers paused"), onlyOfficial
+                    ? Localization.Text("Official servers are paused for now, so Official was removed and Brawlhalla is Steam's own game again. You can install Excalibur any time.")
+                    : Localization.Text("Official servers are paused for now, so Official was removed. Excalibur works as usual."), NotificationType.Information);
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
         {
-            if (e.Message != pauseFailure) log.Append($"Couldn't remove Official yet: {e.Message}");
+            if (e.Message != pauseFailure) log.Append(Localization.Format($"Couldn't remove Official yet: {e.Message}"));
             pauseFailure = e.Message;
         }
         finally
@@ -404,22 +428,22 @@ public sealed class MainWindow : Window
         var accepted = false;
         var dialog = new Window
         {
-            Title = "Official servers", Width = 500, SizeToContent = SizeToContent.Height, CanResize = false,
+            Title = Localization.Text("Official servers"), Width = 500, SizeToContent = SizeToContent.Height, CanResize = false,
             WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Look.Brush(Look.Panel),
         };
-        var cancelButton = Look.Secondary("Cancel", Look.Stop, () => dialog.Close());
-        var ok = Look.Secondary("I understand", Look.Check, () => { accepted = true; dialog.Close(); });
+        var cancelButton = Look.Secondary(Localization.Text("Cancel"), Look.Stop, () => dialog.Close());
+        var ok = Look.Secondary(Localization.Text("I understand"), Look.Check, () => { accepted = true; dialog.Close(); });
         dialog.Content = new StackPanel
         {
             Margin = new Thickness(26), Spacing = 14,
             Children =
             {
-                new TextBlock { Text = "Official servers", FontSize = 22, FontWeight = FontWeight.Bold, Foreground = Look.Brush(Look.Text) },
+                new TextBlock { Text = Localization.Text("Official servers"), FontSize = 22, FontWeight = FontWeight.Bold, Foreground = Look.Brush(Look.Text) },
                 new TextBlock
                 {
-                    Text = "This is a modification of the original Brawlhalla client. This is against Ubisoft Terms of Service, use at "
-                           + "your own risk. I am not responsible for your account getting banned. I do not know the chances of you "
-                           + "getting banned, as this is a fresh release.",
+                    Text = Localization.Text("This is a modification of the original Brawlhalla client. This is against Ubisoft Terms of Service, use at ")
+                           + Localization.Text("your own risk. I am not responsible for your account getting banned. I do not know the chances of you ")
+                           + Localization.Text("getting banned, as this is a fresh release."),
                     TextWrapping = TextWrapping.Wrap, FontSize = 14, Foreground = Look.Brush(Look.Text),
                 },
                 Row(ok, cancelButton),
@@ -431,18 +455,18 @@ public sealed class MainWindow : Window
 
     async Task ShowNotes(Product product)
     {
-        var what = product switch { Product.App => "Excalibur app", Product.Official => "Official servers", _ => "Excalibur" };
+        var what = product switch { Product.App => Localization.Text("Excalibur app"), Product.Official => Localization.Text("Official servers"), _ => "Excalibur" };
         var notes = Releases.Notes(product);
         var text = notes == null
-            ? Releases.Reached(product) ? $"There is no {what} release yet." : "The latest release couldn't be checked. Try again when you're online."
-            : notes.Body.Length > 0 ? Plain(notes.Body) : "This release has no description.";
+            ? Releases.Reached(product) ? Localization.Format($"There is no {what} release yet.") : Localization.Text("The latest release couldn't be checked. Try again when you're online.")
+            : notes.Body.Length > 0 ? Plain(notes.Body) : Localization.Text("This release has no description.");
         var dialog = new Window
         {
-            Title = $"What's new: {what}", Width = 640, Height = 520, MinWidth = 420, MinHeight = 300,
+            Title = Localization.Format($"What's new: {what}"), Width = 640, Height = 520, MinWidth = 420, MinHeight = 300,
             WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Look.Brush(Look.Panel),
         };
-        var buttons = Row(Look.Secondary("Close", Look.Stop, () => dialog.Close()));
-        if (notes?.Url is { } url) buttons.Children.Insert(0, Look.Secondary("Open on GitHub", Look.Tag, () => Ui.Browse(url)));
+        var buttons = Row(Look.Secondary(Localization.Text("Close"), Look.Stop, () => dialog.Close()));
+        if (notes?.Url is { } url) buttons.Children.Insert(0, Look.Secondary(Localization.Text("Open on GitHub"), Look.Tag, () => Ui.Browse(url)));
         var head = new StackPanel
         {
             Spacing = 4, Margin = new Thickness(0, 0, 0, 14),
@@ -516,7 +540,7 @@ public sealed class MainWindow : Window
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
-            Notify("Server region", "Couldn't save your choice. Try again.", NotificationType.Warning);
+            Notify(Localization.Text("Server region"), Localization.Text("Couldn't save your choice. Try again."), NotificationType.Warning);
             return e.Message;
         }
     }
@@ -543,7 +567,7 @@ public sealed class MainWindow : Window
             () => access.Owner ? OnlineService.KnownServers(settings) : settings.ManagedRegions(),
             online.UseAsync,
             s => settings.ManagedRegions().Any(r => r.Same(s.Host, s.Port))
-                ? SelectManagedRegion(s) : "This region isn't managed by Excalibur.",
+                ? SelectManagedRegion(s) : Localization.Text("This region isn't managed by Excalibur."),
             () => state.Paths?.GameReplays ?? state.Paths?.Replays,
             Ui.Browse,
             s => ServerStatus.FetchAsync(s.Host, s.Port),
@@ -583,7 +607,7 @@ public sealed class MainWindow : Window
         foreach (var product in Enum.GetValues<Product>())
         {
             var problem = Releases.Problem(product);
-            if (problem != null && problem != loggedProblems.GetValueOrDefault(product)) log.Append($"Update check ({product}): {problem}");
+            if (problem != null && problem != loggedProblems.GetValueOrDefault(product)) log.Append(Localization.Format($"Update check ({product}): {problem}"));
             loggedProblems[product] = problem;
         }
         await CheckApp();
@@ -600,11 +624,11 @@ public sealed class MainWindow : Window
         {
             await HostedServer.UpdateAsync(package, python, new Progress<double>());
             if (game is { } g) EngineKit.AddOwnServer(g);
-            Notify("Server updated", $"Your server now runs Excalibur {latest.Name}'s version.", NotificationType.Information);
+            Notify(Localization.Text("Server updated"), Localization.Format($"Your server now runs Excalibur {latest.Name}'s version."), NotificationType.Information);
         }
         catch (Exception e) when (e is IOException or HttpRequestException or InvalidOperationException or UnauthorizedAccessException)
         {
-            log.Append($"Server update: {e.Message}");
+            log.Append(Localization.Format($"Server update: {e.Message}"));
         }
     }
 
@@ -614,7 +638,7 @@ public sealed class MainWindow : Window
         if (appUpdate.IsVisible && latestApp != null && notifiedApp != latestApp.Name)
         {
             notifiedApp = latestApp.Name;
-            Notify("App update", $"Excalibur app {latestApp.Name} is ready. Press App update to get it.", NotificationType.Information);
+            Notify(Localization.Text("App update"), Localization.Format($"Excalibur app {latestApp.Name} is ready. Press App update to get it."), NotificationType.Information);
         }
     }
 
@@ -639,76 +663,77 @@ public sealed class MainWindow : Window
         main.IsEnabled = !running && !startingGame;
         if (game == null)
         {
-            Status("Brawlhalla not found", "Install it from Steam, or show where it is.", "Locate", Look.Folder, () => _ = Locate());
+            Status(Localization.Text("Brawlhalla not found"), Localization.Text("Install it from Steam, or show where it is."), Localization.Text("Locate"), Look.Folder, () => _ = Locate());
             main.IsEnabled = true;
         }
         else if (copy && !steam.Checked)
         {
-            Status("Checking Brawlhalla version", "Checking this copy against Steam. Keep Brawlhalla installed in Steam so its version can be verified.",
-                "Play", Look.Play, () => { });
+            Status(Localization.Text("Checking Brawlhalla version"), Localization.Text("Checking this copy against Steam. Keep Brawlhalla installed in Steam so its version can be verified."),
+                Localization.Text("Play"), Look.Play, () => { });
             main.IsEnabled = false;
         }
         else if (copy && steam.Changed)
         {
             if (steam.Matches && latest != null)
             {
-                Status("Update available", $"Excalibur {latest.Name} supports Steam's Brawlhalla. Update copies the new files and rebuilds Excalibur.",
-                    "Update", Look.Refresh, () => _ = UpdateCopy());
+                Status(Localization.Text("Update available"), Localization.Format($"Excalibur {latest.Name} supports Steam's Brawlhalla. Update copies the new files and rebuilds Excalibur."),
+                    Localization.Text("Update"), Look.Refresh, () => _ = UpdateCopy());
                 main.IsEnabled = !running;
             }
             else
             {
-                Status("Brawlhalla version doesn't match", $"Steam updated Brawlhalla. This copy uses {EngineKit.InstalledVersion(game) ?? "an older version"}. Waiting for a compatible Excalibur release.",
-                    "Play", Look.Play, () => { });
+                Status(Localization.Text("Brawlhalla version doesn't match"), Localization.Format($"Steam updated Brawlhalla. This copy uses {EngineKit.InstalledVersion(game) ?? "an older version"}. Waiting for a compatible Excalibur release."),
+                    Localization.Text("Play"), Look.Play, () => { });
                 main.IsEnabled = false;
             }
         }
         else if (installed != null && EngineKit.Original(game))
         {
-            Status("Original game", "Brawlhalla.exe is Steam's own right now. Use Excalibur switches back in seconds.",
-                "Use Excalibur", Look.Play, () => _ = SwapLauncher(original: false));
+            Status(Localization.Text("Original game"), "Brawlhalla.exe is Steam's own right now. Use Excalibur switches back in seconds.",
+                Localization.Text("Use Excalibur"), Look.Play, () => _ = SwapLauncher(original: false));
             main.IsEnabled = !running;
         }
         else if (installed == null || !EngineKit.LauncherOk(game))
         {
-            Status("Ready to install", installed != null ? "Steam put Brawlhalla's own launcher back. Install Excalibur again."
-                : !supported ? filesNote ?? "This Brawlhalla version isn't supported yet. Waiting for a compatible Excalibur release."
-                : have == null ? Releases.LatestUrl == null ? "This copy of the app has no release address."
-                    : !checkedOnline ? "Checking for the latest version..."
-                    : Releases.Reached(Product.Excalibur) ? "No Excalibur release yet." : "Can't reach the update server right now."
-                : "", "Install", Look.Download, () => _ = Install());
+            Status(Localization.Text("Ready to install"), installed != null ? Localization.Text("Steam put Brawlhalla's own launcher back. Install Excalibur again.")
+                : !supported ? filesNote ?? Localization.Text("This Brawlhalla version isn't supported yet. Waiting for a compatible Excalibur release.")
+                : have == null ? Releases.LatestUrl == null ? Localization.Text("This copy of the app has no release address.")
+                    : !checkedOnline ? Localization.Text("Checking for the latest version...")
+                    : Releases.Reached(Product.Excalibur) ? Localization.Text("No Excalibur release yet.") : Localization.Text("Can't reach the update server right now.")
+                : "", Localization.Text("Install"), Look.Download, () => _ = Install());
             main.IsEnabled = have != null && supported && !running;
             if (installed == null && have != null && GameCopy.NeedsSteamFiles(copy, supported, SteamSide(false).Matches))
             {
-                Status("Ready to install", $"Excalibur {have} is out for Steam's new Brawlhalla. Install brings in its new game files from Steam first.",
-                    "Install", Look.Download, () => _ = UpdateCopy());
+                Status(Localization.Text("Ready to install"), Localization.Format($"Excalibur {have} is out for Steam's new Brawlhalla. Install brings in its new game files from Steam first."),
+                    Localization.Text("Install"), Look.Download, () => _ = UpdateCopy());
                 main.IsEnabled = !running;
             }
         }
         else if (have != null && installed != have && GameCopy.ForcesUpdate(copy, supported, SteamSide(false).Matches))
         {
             var fromSteam = GameCopy.NeedsSteamFiles(copy, supported, true);
-            Status("Update available", supported ? $"Excalibur {have} is ready."
-                : fromSteam ? $"Excalibur {have} is out for Steam's new Brawlhalla. The update brings in its new game files from Steam first."
-                : filesNote ?? "Brawlhalla was updated. Excalibur will update for it soon.", fromSteam ? "Update separate install" : "Update", Look.Refresh,
+            Status(Localization.Text("Update available"), supported ? Localization.Format($"Excalibur {have} is ready.")
+                : fromSteam ? Localization.Format($"Excalibur {have} is out for Steam's new Brawlhalla. The update brings in its new game files from Steam first.")
+                : filesNote ?? Localization.Text("Brawlhalla was updated. Excalibur will update for it soon."), fromSteam ? Localization.Text("Update separate install") : Localization.Text("Update"), Look.Refresh,
                 () => _ = fromSteam ? UpdateCopy() : Install());
             main.IsEnabled = (supported || fromSteam) && !running;
         }
         else if (!EngineKit.InstalledGameMatches(game, false))
         {
-            Status("Waiting for an update", copy
-                    ? "This copy's game files changed. Excalibur can be played again once it updates for them."
-                    : "Steam updated Brawlhalla. Excalibur can be played again once it updates for this version.",
-                "Play", Look.Play, () => { });
+            Status(Localization.Text("Waiting for an update"), copy
+                    ? Localization.Text("This copy's game files changed. Excalibur can be played again once it updates for them.")
+                    : Localization.Text("Steam updated Brawlhalla. Excalibur can be played again once it updates for this version."),
+                Localization.Text("Play"), Look.Play, () => { });
             main.IsEnabled = false;
         }
         else
         {
-            Status(running ? "Playing" : "Ready to play",
-                running ? "" : GameCopy.Behind(copy, installed, have, SteamSide(false).Changed, "Excalibur") ?? "Everything is up to date.",
-                "Play", Look.Play, () => _ = PlayExcalibur());
+            Status(running ? Localization.Text("Playing") : Localization.Text("Ready to play"),
+                running ? "" : GameCopy.Behind(copy, installed, have, SteamSide(false).Changed, "Excalibur") ?? Localization.Text("Everything is up to date."),
+                Localization.Text("Play"), Look.Play, () => _ = PlayExcalibur());
         }
-        if (running && title.Text is "Ready to install" or "Update available") detail.Text = "Close Brawlhalla first.";
+        if (running && (title.Text == Localization.Text("Ready to install") || title.Text == Localization.Text("Update available")))
+            detail.Text = Localization.Text("Close Brawlhalla first.");
         tag.Text = installed is { Length: > 0 } ? installed : have ?? "Excalibur";
         Cards(installed, have, supported);
     }
@@ -729,74 +754,75 @@ public sealed class MainWindow : Window
         var have = latestOfficial?.Name;
         var supported = EngineKit.OfficialMatches(game!, latestOfficial);
         var waitingFor = (supported ? null : CheckFiles(latestOfficial?.GameFileList))
-                         ?? "Brawlhalla was updated. Official will update for it soon.";
+                         ?? Localization.Text("Brawlhalla was updated. Official will update for it soon.");
         if (supported) CheckFiles(latestOfficial?.GameFileList);
         var oldKit = installed != null && EngineKit.OfficialOnOldKit(game!);
         var copy = GameCopy.IsCopy(game);
         main.IsEnabled = !running;
         if (installed != null && EngineKit.Original(game!))
         {
-            Status("Original game", "Brawlhalla.exe is Steam's own right now. Use Official switches back in seconds.",
-                "Use Official", Look.Play, () => _ = SwapLauncher(original: false));
+            Status(Localization.Text("Original game"), "Brawlhalla.exe is Steam's own right now. Use Official switches back in seconds.",
+                Localization.Text("Use Official"), Look.Play, () => _ = SwapLauncher(original: false));
             main.IsEnabled = !running;
         }
         else if (installed == null || !EngineKit.LauncherOk(game!))
         {
-            Status("Official servers", latestOfficial == null
-                    ? Releases.Repo(Product.Official) == null ? "This copy of the app has no Official release address."
-                    : !checkedOnline ? "Checking for the latest version..."
-                    : Releases.Reached(Product.Official) ? "No Official release yet." : "Can't reach the update server right now."
+            Status(Localization.Text("Official servers"), latestOfficial == null
+                    ? Releases.Repo(Product.Official) == null ? Localization.Text("This copy of the app has no Official release address.")
+                    : !checkedOnline ? Localization.Text("Checking for the latest version...")
+                    : Releases.Reached(Product.Official) ? Localization.Text("No Official release yet.") : Localization.Text("Can't reach the update server right now.")
                 : !supported ? waitingFor
-                : "", "Install", Look.Download, () => _ = Install());
+                : "", Localization.Text("Install"), Look.Download, () => _ = Install());
             main.IsEnabled = latestOfficial != null && supported && !running;
         }
         else if (have != null && installed != have && supported && !running && autoOfficial != have
                  && !EngineKit.InstalledGameMatches(game!, true))
         {
             autoOfficial = have;
-            Status("Updating", $"Official {have} is ready for this Brawlhalla version.", "Update", Look.Refresh, () => _ = Install());
+            Status(Localization.Text("Updating"), Localization.Format($"Official {have} is ready for this Brawlhalla version."), Localization.Text("Update"), Look.Refresh, () => _ = Install());
             Dispatcher.UIThread.Post(() => _ = Install());
         }
         else if (have != null && (installed != have || oldKit) && GameCopy.ForcesUpdate(copy, supported, SteamSide(true).Matches))
         {
             var fromSteam = GameCopy.NeedsSteamFiles(copy, supported, true);
-            Status("Update available", fromSteam ? $"Official {have} is out for Steam's new Brawlhalla. The update brings in its new game files from Steam first."
-                : !supported ? waitingFor : installed != have ? $"Official {have} is ready."
-                : "Excalibur was updated. Press Update to rebuild Official on the new engine.", fromSteam ? "Update separate install" : "Update", Look.Refresh,
+            Status(Localization.Text("Update available"), fromSteam ? Localization.Format($"Official {have} is out for Steam's new Brawlhalla. The update brings in its new game files from Steam first.")
+                : !supported ? waitingFor : installed != have ? Localization.Format($"Official {have} is ready.")
+                : Localization.Text("Excalibur was updated. Press Update to rebuild Official on the new engine."), fromSteam ? Localization.Text("Update separate install") : Localization.Text("Update"), Look.Refresh,
                 () => _ = fromSteam ? UpdateCopy() : Install());
             main.IsEnabled = (supported || fromSteam) && !running;
         }
         else if (!EngineKit.InstalledGameMatches(game!, true))
         {
-            Status("Waiting for an update", "Steam updated Brawlhalla. Until Official updates for it, Play starts Brawlhalla's own game.",
-                "Play", Look.Play, () => GameFinder.Play(game));
+            Status(Localization.Text("Waiting for an update"), Localization.Text("Steam updated Brawlhalla. Until Official updates for it, Play starts Brawlhalla's own game."),
+                Localization.Text("Play"), Look.Play, () => GameFinder.Play(game));
         }
         else
         {
-            Status(running ? "Playing" : "Ready to play", running ? "" : GameCopy.Behind(copy, installed, have, SteamSide(true).Changed, "Official") ?? "Everything is up to date.",
-                "Play", Look.Play, () => GameFinder.Play(game));
+            Status(running ? Localization.Text("Playing") : Localization.Text("Ready to play"), running ? "" : GameCopy.Behind(copy, installed, have, SteamSide(true).Changed, "Official") ?? Localization.Text("Everything is up to date."),
+                Localization.Text("Play"), Look.Play, () => GameFinder.Play(game));
         }
-        if (running && title.Text is "Official servers" or "Update available") detail.Text = "Close Brawlhalla first.";
-        tag.Text = installed is { Length: > 0 } ? $"Official {installed}" : have != null ? $"Official {have}" : "Official";
+        if (running && (title.Text == Localization.Text("Official servers") || title.Text == Localization.Text("Update available")))
+            detail.Text = Localization.Text("Close Brawlhalla first.");
+        tag.Text = installed is { Length: > 0 } ? Localization.Format($"Official {installed}") : have != null ? Localization.Format($"Official {have}") : Localization.Text("Official");
         Cards(installed, have, supported);
     }
 
     void Cards(string? installed, string? have, bool supported)
     {
         versionValue.Text = InstalledText(installed);
-        versionSub.Text = (installed == null ? (have != null ? $"Latest {have}" : "") : have == null ? "" : installed == have ? "Up to date" : $"Update to {have}")
-                          + $"{(installed == null && have == null ? "" : " · ")}App {Releases.AppVersion ?? "dev"}";
-        gameValue.Text = game == null ? "Not found" : supported ? "Found" : "Not supported yet";
+        versionSub.Text = (installed == null ? (have != null ? Localization.Format($"Latest {have}") : "") : have == null ? "" : installed == have ? Localization.Text("Up to date") : Localization.Format($"Update to {have}"))
+                          + Localization.Format($"{(installed == null && have == null ? "" : " · ")}App {Releases.AppVersion ?? "dev"}");
+        gameValue.Text = game == null ? Localization.Text("Not found") : supported ? Localization.Text("Found") : Localization.Text("Not supported yet");
         gameSub.Text = game ?? "";
         var (runs, errors) = RecentRuns();
-        runsValue.Text = runs == 0 ? "No runs yet" : $"{runs} run{(runs == 1 ? "" : "s")}";
-        runsSub.Text = runs == 0 ? "" : errors == 0 ? "No errors" : $"{errors} with errors";
+        runsValue.Text = runs == 0 ? Localization.Text("No runs yet") : Localization.Format($"{runs} run{(runs == 1 ? "" : "s")}");
+        runsSub.Text = runs == 0 ? "" : errors == 0 ? Localization.Text("No errors") : Localization.Format($"{errors} with errors");
     }
 
     string? Have => latest?.Name;
 
     internal static string InstalledText(string? installed) =>
-        installed is { Length: > 0 } ? installed : installed != null ? "Installed" : "Not installed";
+        installed is { Length: > 0 } ? installed : installed != null ? Localization.Text("Installed") : Localization.Text("Not installed");
 
     (int Runs, int Errors) RecentRuns()
     {
@@ -840,17 +866,17 @@ public sealed class MainWindow : Window
     async Task CleanRebuild()
     {
         if (game == null || working) return;
-        if (GameFinder.GameRunning()) { detail.Text = "Close Brawlhalla first."; return; }
+        if (GameFinder.GameRunning()) { detail.Text = Localization.Text("Close Brawlhalla first."); return; }
         var serverWasRunning = HostedServer.Running;
         try
         {
             if (serverWasRunning) await HostedServer.StopAsync();
             await Task.Run(() => EngineKit.Clean(kit: latest != null, officialLayer: official && latestOfficial != null));
-            log.Append("Clean rebuild: removed the build folder and the downloads. Downloading and building again.");
+            log.Append(Localization.Text("Clean rebuild: removed the build folder and the downloads. Downloading and building again."));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            detail.Text = $"Couldn't clear Excalibur's files. Close anything started from the app and try again. {e.Message}";
+            detail.Text = Localization.Format($"Couldn't clear Excalibur's files. Close anything started from the app and try again. {e.Message}");
             return;
         }
         await Install(fresh: true);
@@ -860,7 +886,7 @@ public sealed class MainWindow : Window
     async Task Install(bool fresh = false)
     {
         if (game == null || working) return;
-        if (GameFinder.GameRunning()) { detail.Text = "Close Brawlhalla first."; return; }
+        if (GameFinder.GameRunning()) { detail.Text = Localization.Text("Close Brawlhalla first."); return; }
         var isOfficial = official;
         if (isOfficial && latestOfficial == null) return;
         if (isOfficial && !project.Settings.OfficialAccepted)
@@ -921,14 +947,14 @@ public sealed class MainWindow : Window
         {
             var what = isOfficial ? "Official" : "Excalibur";
             var version = isOfficial ? EngineKit.OfficialInstalled(game) : EngineKit.Installed(game);
-            Notify(updating ? $"{what} updated" : $"{what} installed",
-                $"{version} is ready in {InstallProgress.Clock(progress.Elapsed)}. Press Play, or start Brawlhalla from Steam.", NotificationType.Success);
+            Notify(updating ? Localization.Format($"{what} updated") : Localization.Format($"{what} installed"),
+                Localization.Format($"{version} is ready in {InstallProgress.Clock(progress.Elapsed)}. Press Play, or start Brawlhalla from Steam."), NotificationType.Success);
         }
         else if (failure != null)
         {
-            title.Text = failure == "Stopped." ? "Stopped" : "Didn't finish";
+            title.Text = failure == "Stopped." ? Localization.Text("Stopped") : Localization.Text("Didn't finish");
             detail.Text = failure;
-            if (failure != "Stopped.") Notify(isOfficial ? "Official didn't install" : "Excalibur didn't install", failure, NotificationType.Error);
+            if (failure != "Stopped.") Notify(isOfficial ? Localization.Text("Official didn't install") : Localization.Text("Excalibur didn't install"), failure, NotificationType.Error);
         }
     }
 
@@ -961,12 +987,12 @@ public sealed class MainWindow : Window
         appUpdate.IsEnabled = false;
         try
         {
-            await AppUpdate.ApplyAsync(latestApp, new Progress<double>(p => SetButtonText(appUpdate, $"Updating the app {p:P0}")));
+            await AppUpdate.ApplyAsync(latestApp, new Progress<double>(p => SetButtonText(appUpdate, Localization.Format($"Updating the app {p:P0}"))));
             Close();
         }
         catch (Exception e) when (e is IOException or HttpRequestException or UnauthorizedAccessException or InvalidOperationException)
         {
-            SetButtonText(appUpdate, "App update failed. Try again");
+            SetButtonText(appUpdate, Localization.Text("App update failed. Try again"));
             appUpdate.IsEnabled = true;
         }
     }
@@ -987,7 +1013,7 @@ public sealed class MainWindow : Window
             working = false;
             Refresh();
             Show("home");
-            Notify("Excalibur removed", "Brawlhalla is back to Steam's own game. Your saves are kept.", NotificationType.Information);
+            Notify(Localization.Text("Excalibur removed"), Localization.Text("Brawlhalla is back to Steam's own game. Your saves are kept."), NotificationType.Information);
         }
     }
 
@@ -995,14 +1021,14 @@ public sealed class MainWindow : Window
     {
         if (game == null || working || EngineKit.Installed(game) == null) return;
         if (original && GameCopy.IsCopy(game)) return;
-        if (GameFinder.GameRunning()) { detail.Text = "Close Brawlhalla first."; return; }
+        if (GameFinder.GameRunning()) { detail.Text = Localization.Text("Close Brawlhalla first."); return; }
         working = true;
         try
         {
             await engine.SwapLauncherAsync(game, original, log.Append);
-            Notify(original ? "Original game" : official ? "Official" : "Excalibur",
+            Notify(original ? Localization.Text("Original game") : official ? Localization.Text("Official") : "Excalibur",
                 original ? "Brawlhalla.exe is Steam's own again. Excalibur and Official stay built for when you switch back."
-                    : "Brawlhalla.exe starts " + (official ? "Official" : "Excalibur") + " again.", NotificationType.Information);
+                    : "Brawlhalla.exe starts " + (official ? Localization.Text("Official") : "Excalibur") + Localization.Text(" again."), NotificationType.Information);
         }
         catch (Exception e) when (e is InvalidOperationException or IOException or System.ComponentModel.Win32Exception)
         {
@@ -1028,7 +1054,7 @@ public sealed class MainWindow : Window
             working = false;
             Refresh();
             Show("settings");
-            Notify("Official removed", "You're back on Excalibur. Official's saves are kept.", NotificationType.Information);
+            Notify(Localization.Text("Official removed"), Localization.Text("You're back on Excalibur. Official's saves are kept."), NotificationType.Information);
         }
     }
 
@@ -1062,7 +1088,7 @@ public sealed class MainWindow : Window
             working = false;
             Refresh();
             Show("home");
-            Notify("Everything removed", "Excalibur, its saves and its files are gone. You can delete this app now.", NotificationType.Information);
+            Notify(Localization.Text("Everything removed"), Localization.Text("Excalibur, its saves and its files are gone. You can delete this app now."), NotificationType.Information);
         }
     }
 
@@ -1071,7 +1097,7 @@ public sealed class MainWindow : Window
         if (game == null || working || !GameCopy.IsCopy(game)) return;
         if (GameFinder.GameRunning())
         {
-            Notify("Close Brawlhalla first", "The separate install can't be deleted while the game runs.", NotificationType.Warning);
+            Notify(Localization.Text("Close Brawlhalla first"), Localization.Text("The separate install can't be deleted while the game runs."), NotificationType.Warning);
             return;
         }
         if (!separateArmed)
@@ -1088,8 +1114,8 @@ public sealed class MainWindow : Window
 
     async Task<string?> DeleteSeparateNow()
     {
-        if (game == null || working || !GameCopy.IsCopy(game)) return "There's no separate install to delete.";
-        if (GameFinder.GameRunning()) return "Close Brawlhalla first.";
+        if (game == null || working || !GameCopy.IsCopy(game)) return Localization.Text("There's no separate install to delete.");
+        if (GameFinder.GameRunning()) return Localization.Text("Close Brawlhalla first.");
         working = true;
         var copy = game;
         string? why = null;
@@ -1108,8 +1134,8 @@ public sealed class MainWindow : Window
             working = false;
             Refresh();
         }
-        Notify(why == null ? "Separate install deleted" : "Not deleted",
-            why ?? "Excalibur's copy of the game is gone. Saves, settings, replays and mods are kept.",
+        Notify(why == null ? Localization.Text("Separate install deleted") : Localization.Text("Not deleted"),
+            why ?? Localization.Text("Excalibur's copy of the game is gone. Saves, settings, replays and mods are kept."),
             why == null ? NotificationType.Information : NotificationType.Warning);
         return why;
     }
@@ -1126,12 +1152,12 @@ public sealed class MainWindow : Window
 
     async Task Locate()
     {
-        var picked = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Brawlhalla's folder" });
+        var picked = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = Localization.Text("Brawlhalla's folder") });
         var path = picked.FirstOrDefault()?.TryGetLocalPath();
         if (path == null) return;
         if (!GameFinder.IsGame(path))
         {
-            Notify("Not Brawlhalla's folder", $"{path} has no BrawlhallaAir.swf. Pick the folder that holds the game's files.", NotificationType.Warning);
+            Notify(Localization.Text("Not Brawlhalla's folder"), Localization.Format($"{path} has no BrawlhallaAir.swf. Pick the folder that holds the game's files."), NotificationType.Warning);
             return;
         }
         UseFolder(path);
@@ -1149,23 +1175,23 @@ public sealed class MainWindow : Window
     async Task CopyFromSteam()
     {
         if (working || GameFinder.SteamInstall() is not { } steam) return;
-        if (GameFinder.GameRunning()) { detail.Text = "Close Brawlhalla first."; return; }
+        if (GameFinder.GameRunning()) { detail.Text = Localization.Text("Close Brawlhalla first."); return; }
         if (!GameFinder.IsSteamInstall(game)) return;
-        var picked = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Folder for the separate copy" });
+        var picked = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = Localization.Text("Folder for the separate copy") });
         if (picked.FirstOrDefault()?.TryGetLocalPath() is not { } folder) return;
         var target = !Directory.EnumerateFileSystemEntries(folder).Any() || GameFinder.IsGame(folder) ? folder : Path.Combine(folder, "Brawlhalla");
         if (GameFinder.IsSteamInstall(target))
         {
-            Notify("Pick another folder", "That is Steam's own copy of the game.", NotificationType.Warning);
+            Notify(Localization.Text("Pick another folder"), Localization.Text("That is Steam's own copy of the game."), NotificationType.Warning);
             return;
         }
         if (GameCopy.IsCopy(target) && EngineKit.Installed(target) != null && !EngineKit.GameMatches(steam, latest))
         {
-            Notify("Not updated yet", "Waiting for a compatible Excalibur release for Steam's new Brawlhalla.", NotificationType.Warning);
+            Notify(Localization.Text("Not updated yet"), Localization.Text("Waiting for a compatible Excalibur release for Steam's new Brawlhalla."), NotificationType.Warning);
             return;
         }
         if (!await CopyGame(steam, target, steam)) return;
-        Notify("Separate copy ready", "Steam's updates won't change this copy. When Excalibur is out for a new Brawlhalla, Update separate install on the main page brings it up to date.",
+        Notify(Localization.Text("Separate copy ready"), Localization.Text("Steam's updates won't change this copy. When Excalibur is out for a new Brawlhalla, Update separate install on the main page brings it up to date."),
             NotificationType.Information);
     }
 
@@ -1205,7 +1231,7 @@ public sealed class MainWindow : Window
         }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException or InvalidOperationException or IOException or UnauthorizedAccessException)
         {
-            Notify("Excalibur access", "Couldn't get permission to start the game. Check your sign-in and connection.", NotificationType.Warning);
+            Notify(Localization.Text("Excalibur access"), Localization.Text("Couldn't get permission to start the game. Check your sign-in and connection."), NotificationType.Warning);
             Refresh();
             return;
         }
@@ -1215,8 +1241,8 @@ public sealed class MainWindow : Window
             try { SpecialKTool.ApplyFrameRate(target, settings.FrameRate()); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
             {
-                log.Append("Special K FPS setting: " + e.Message);
-                Notify("Special K", "Couldn't apply the launcher FPS limit. See Logs.", NotificationType.Warning);
+                log.Append(Localization.Text("Special K FPS setting: ") + e.Message);
+                Notify("Special K", Localization.Text("Couldn't apply the launcher FPS limit. See Logs."), NotificationType.Warning);
             }
         }
         GameFinder.Play(target);
@@ -1252,10 +1278,10 @@ public sealed class MainWindow : Window
     async Task UpdateCopy()
     {
         if (working || game is not { } copy || GameFinder.SteamInstall() is not { } steam) return;
-        if (GameFinder.GameRunning()) { detail.Text = "Close Brawlhalla first."; return; }
+        if (GameFinder.GameRunning()) { detail.Text = Localization.Text("Close Brawlhalla first."); return; }
         if (official ? !EngineKit.OfficialMatches(steam, latestOfficial) : latest == null || !EngineKit.GameMatches(steam, latest))
         {
-            Notify("Waiting for an update", "Steam's Brawlhalla doesn't match the available release yet.", NotificationType.Warning);
+            Notify(Localization.Text("Waiting for an update"), Localization.Text("Steam's Brawlhalla doesn't match the available release yet."), NotificationType.Warning);
             return;
         }
         steamCheck = default;
@@ -1268,19 +1294,19 @@ public sealed class MainWindow : Window
     {
         working = true;
         Show("home");
-        title.Text = "Copying Brawlhalla";
+        title.Text = Localization.Text("Copying Brawlhalla");
         main.IsEnabled = false;
         var failed = false;
         try
         {
-            await GameCopy.MakeAsync(steam, target, p => Dispatcher.UIThread.Post(() => detail.Text = $"{p:P0} of {steam}"), CancellationToken.None);
+            await GameCopy.MakeAsync(steam, target, p => Dispatcher.UIThread.Post(() => detail.Text = Localization.Format($"{p:P0} of {steam}")), CancellationToken.None);
             GameCopy.CarrySaves(from, target);
         }
         catch (Exception e) when (e is InvalidOperationException or IOException or UnauthorizedAccessException)
         {
             failed = true;
             log.Append(e.Message);
-            Notify("The copy didn't finish", e.Message, NotificationType.Error);
+            Notify(Localization.Text("The copy didn't finish"), e.Message, NotificationType.Error);
         }
         finally
         {
@@ -1306,13 +1332,13 @@ public sealed class MainWindow : Window
 
     async Task<string?> SwitchPlace()
     {
-        if (game == null || working) return "Wait for the app to finish what it's doing.";
-        if (GameFinder.GameRunning()) return "Close Brawlhalla first.";
-        if (GameFinder.SteamInstall() is not { } steam) return "Steam's Brawlhalla wasn't found.";
+        if (game == null || working) return Localization.Text("Wait for the app to finish what it's doing.");
+        if (GameFinder.GameRunning()) return Localization.Text("Close Brawlhalla first.");
+        if (GameFinder.SteamInstall() is not { } steam) return Localization.Text("Steam's Brawlhalla wasn't found.");
         var from = game;
         var to = InstallPlace.Of(game) == InstallPlace.Steam ? InstallPlace.Own : InstallPlace.Steam;
         var installed = EngineKit.EngineInstalled(game);
-        if (installed && !engine.PlacesEngine) return "Switching needs a newer Excalibur release. Update first, then try again.";
+        if (installed && !engine.PlacesEngine) return Localization.Text("Switching needs a newer Excalibur release. Update first, then try again.");
         if (installed)
         {
             working = true;
@@ -1330,10 +1356,10 @@ public sealed class MainWindow : Window
         }
         project.Settings.InstallPlace = to;
         project.Settings.Save();
-        FolderMigration.Log($"switching the install from {game} to {(to == InstallPlace.Own ? ExcaliburFolders.Game : steam)}");
+        FolderMigration.Log(Localization.Format($"switching the install from {game} to {(to == InstallPlace.Own ? ExcaliburFolders.Game : steam)}"));
         if (to == InstallPlace.Own)
         {
-            if (!await CopyGame(steam, ExcaliburFolders.Game, game)) return "The copy didn't finish. See Logs for why. Excalibur was taken out of Steam's folder, and Install puts it back.";
+            if (!await CopyGame(steam, ExcaliburFolders.Game, game)) return Localization.Text("The copy didn't finish. See Logs for why. Excalibur was taken out of Steam's folder, and Install puts it back.");
         }
         else UseFolder(steam);
         if (installed) await Install();
@@ -1343,7 +1369,7 @@ public sealed class MainWindow : Window
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 log.Append(e.Message);
-                Notify("Old game copy", "Excalibur runs from Steam now. Its old copy couldn't be deleted, so delete it under Folders in the gear menu.", NotificationType.Warning);
+                Notify(Localization.Text("Old game copy"), Localization.Text("Excalibur runs from Steam now. Its old copy couldn't be deleted, so delete it under Folders in the gear menu."), NotificationType.Warning);
             }
         }
         return null;

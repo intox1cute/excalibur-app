@@ -93,7 +93,7 @@ public sealed class ReplayRunner
 
     public async Task<string?> PrepareAsync(CancellationToken cancel = default)
     {
-        if (!HasBuild) return "Excalibur's engine build isn't on this PC, so reinstall or update Excalibur first";
+        if (!HasBuild) return Localization.Text("Excalibur's engine build isn't on this PC, so reinstall or update Excalibur first");
         if (!HasSimulator) return "this Excalibur has no replay simulator yet, so update Excalibur first";
         try
         {
@@ -107,7 +107,7 @@ public sealed class ReplayRunner
         start.ArgumentList.Add(HxmlFile);
         var code = await run(start, BuildTimeout, cancel);
         if (code == 0 && File.Exists(RunnerPath)) return null;
-        return code == -1 ? "building the viewer took too long and was stopped" : $"building the viewer failed (exit {code})";
+        return code == -1 ? Localization.Text("building the viewer took too long and was stopped") : Localization.Format($"building the viewer failed (exit {code})");
     }
 
     public ProcessStartInfo DumpStart(string game, string replay, string output)
@@ -145,9 +145,9 @@ public sealed class ReplayRunner
             if (menu || !line.Contains("focused ScreenMainMenu", StringComparison.Ordinal)) return;
             menu = true;
             ReplayBoot.Remember("stats", clock.Elapsed);
-            progress?.Invoke("Playing the match", 0.93);
+            progress?.Invoke(Localization.Text("Playing the match"), 0.93);
         };
-        progress?.Invoke("Starting the game", 0);
+        progress?.Invoke(Localization.Text("Starting the game"), 0);
         using var stuck = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         string? trouble = null;
         var watch = Task.Run(async () =>
@@ -157,7 +157,7 @@ public sealed class ReplayRunner
             {
                 try { await Task.Delay(250, stuck.Token); }
                 catch (OperationCanceledException) { return; }
-                if (!menu) progress?.Invoke("Starting the game", StageBar.Starting(clock.Elapsed, "stats"));
+                if (!menu) progress?.Invoke(Localization.Text("Starting the game"), StageBar.Starting(clock.Elapsed, "stats"));
                 if (BootTrouble(Log, from, DateTime.UtcNow - started) is { } why)
                 {
                     trouble = why;

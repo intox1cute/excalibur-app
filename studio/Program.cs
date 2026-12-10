@@ -29,15 +29,18 @@ public sealed class App : Application
             FolderMigration.PruneEngineIndex();
             FolderMigration.MoveBuildFolders();
             var access = LauncherAccess.Create();
-            desktop.MainWindow = access == null
-                ? new Window
+            if (access == null)
+            {
+                var window = new Window
                 {
-                    Title = "Excalibur · Sign in",
+                    Title = Localization.Text("Excalibur · Sign in"),
                     Width = SignInScreen.WindowWidth, Height = SignInScreen.WindowHeight,
                     MinWidth = SignInScreen.WindowMinWidth, MinHeight = SignInScreen.WindowMinHeight,
-                    Content = new SignInScreen(GameFinder.SteamInstall(), configured: false)
-                }
-                : new MainWindow(Project.Find(), access);
+                };
+                window.Content = Localization.WithSelector(window, new SignInScreen(GameFinder.SteamInstall(), configured: false));
+                desktop.MainWindow = window;
+            }
+            else desktop.MainWindow = new MainWindow(Project.Find(), access);
         }
         base.OnFrameworkInitializationCompleted();
     }

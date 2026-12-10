@@ -272,12 +272,12 @@ public sealed class ReplayLibrary(AppState state, ReplayCatalog? catalog = null)
 
     public string? AddToFavorites(ReplayEntry e)
     {
-        if (HomeOf(e) is not { } dir) return "Brawlhalla's replay folder wasn't found.";
-        if (e.Folder == ReplayFolder.Favorites) return "It's already in Favorites.";
+        if (HomeOf(e) is not { } dir) return Localization.Text("Brawlhalla's replay folder wasn't found.");
+        if (e.Folder == ReplayFolder.Favorites) return Localization.Text("It's already in Favorites.");
         var to = System.IO.Path.Combine(dir, FavoritesFolder, e.File);
         try
         {
-            if (System.IO.File.Exists(to)) return "It's already in Favorites.";
+            if (System.IO.File.Exists(to)) return Localization.Text("It's already in Favorites.");
             Directory.CreateDirectory(System.IO.Path.GetDirectoryName(to)!);
             System.IO.File.Copy(e.Path, to);
         }
@@ -287,12 +287,12 @@ public sealed class ReplayLibrary(AppState state, ReplayCatalog? catalog = null)
 
     public string? RemoveFromFavorites(ReplayEntry e)
     {
-        if (HomeOf(e) is not { } dir) return "Brawlhalla's replay folder wasn't found.";
-        if (state.GameRunning) return "Close Brawlhalla first. Its Replays window may be using the file.";
+        if (HomeOf(e) is not { } dir) return Localization.Text("Brawlhalla's replay folder wasn't found.");
+        if (state.GameRunning) return Localization.Text("Close Brawlhalla first. Its Replays window may be using the file.");
         var copy = System.IO.Path.Combine(dir, FavoritesFolder, e.File);
         try
         {
-            if (!System.IO.File.Exists(copy)) return "It isn't in Favorites.";
+            if (!System.IO.File.Exists(copy)) return Localization.Text("It isn't in Favorites.");
             var other = e.Folder == ReplayFolder.Favorites
                 && !System.IO.File.Exists(System.IO.Path.Combine(dir, e.File)) && !System.IO.File.Exists(System.IO.Path.Combine(dir, OlderFolder, e.File));
             if (other) Directory.CreateDirectory(System.IO.Path.Combine(dir, OlderFolder));

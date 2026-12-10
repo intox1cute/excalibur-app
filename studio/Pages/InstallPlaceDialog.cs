@@ -11,7 +11,7 @@ public static class InstallPlaceDialog
     {
         var dialog = new Window
         {
-            Title = "Where to install Excalibur", Width = 680, SizeToContent = SizeToContent.Height, CanResize = false,
+            Title = Localization.Text("Where to install Excalibur"), Width = 680, SizeToContent = SizeToContent.Height, CanResize = false,
             WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Look.Brush(Look.Panel),
         };
         Look.Apply(dialog.Styles);
@@ -45,11 +45,11 @@ public static class InstallPlaceDialog
             };
             return button;
         }
-        var own = Choice(InstallPlace.Own, "Install in its own folder", Look.Folder);
-        var steam = Choice(InstallPlace.Steam, "Install on Steam", Look.Play);
+        var own = Choice(InstallPlace.Own, Localization.Text("Install in its own folder"), Look.Folder);
+        var steam = Choice(InstallPlace.Steam, Localization.Text("Install on Steam"), Look.Play);
         var choices = new Grid { ColumnDefinitions = new ColumnDefinitions("*,16,*"), Children = { own, steam } };
         Grid.SetColumn(steam, 2);
-        var cancel = Look.Link("Cancel", Look.Close, dialog.Close);
+        var cancel = Look.Link(Localization.Text("Cancel"), Look.Close, dialog.Close);
         cancel.HorizontalAlignment = HorizontalAlignment.Right;
         dialog.Content = new StackPanel
         {
@@ -58,13 +58,13 @@ public static class InstallPlaceDialog
             {
                 new TextBlock
                 {
-                    Text = "Where should Excalibur go?", FontSize = 24, FontWeight = FontWeight.Bold, Foreground = Look.Brush(Look.Text),
+                    Text = Localization.Text("Where should Excalibur go?"), FontSize = 24, FontWeight = FontWeight.Bold, Foreground = Look.Brush(Look.Text),
                     HorizontalAlignment = HorizontalAlignment.Center,
                 },
                 new Border { Margin = new Thickness(0, 0, 10, 0), Child = choices },
                 new TextBlock
                 {
-                    Text = "Either way, Excalibur's engine, saves and settings stay out of Steam's folder. You can switch later under Advanced in the gear menu.",
+                    Text = Localization.Text("Either way, Excalibur's engine, saves and settings stay out of Steam's folder. You can switch later under Advanced in the gear menu."),
                     TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, FontSize = 12, Foreground = Look.Brush(Look.Dim),
                     Margin = new Thickness(30, 0, 40, 0),
                 },

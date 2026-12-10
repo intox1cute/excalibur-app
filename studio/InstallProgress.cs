@@ -15,9 +15,9 @@ public sealed class InstallProgress : UserControl
 {
     public static readonly (string Key, string Name, double Seconds)[] DriverSteps =
     [
-        ("check", "Check your game", 2), ("prepare", "Prepare", 8), ("decompile", "Read your game", 50),
-        ("convert", "Convert to the new engine", 140), ("assemble", "Put it together", 6),
-        ("build", "Build DirectX 11 and 12", 40), ("install", "Install", 4),
+        ("check", Localization.Text("Check your game"), 2), ("prepare", "Prepare", 8), ("decompile", Localization.Text("Read your game"), 50),
+        ("convert", Localization.Text("Convert to the new engine"), 140), ("assemble", Localization.Text("Put it together"), 6),
+        ("build", Localization.Text("Build DirectX 11 and 12"), 40), ("install", Localization.Text("Install"), 4),
     ];
 
     readonly Settings settings;
@@ -61,7 +61,7 @@ public sealed class InstallProgress : UserControl
         list.Children.Clear();
         if (downloadBytes > 0)
         {
-            steps.Add(("download", "Download"));
+            steps.Add(("download", Localization.Text("Download")));
             steps.Add(("unpack", "Unpack"));
             downloadSeconds = downloadBytes / 8e6;
         }
@@ -99,13 +99,13 @@ public sealed class InstallProgress : UserControl
         if (active != "download") Enter("download");
         fraction = p;
         if (bytesPerSecond > 0) downloadSeconds = size / bytesPerSecond;
-        detail.Text = $"{p * size / 1e6:0} of {size / 1e6:0} MB  ·  {bytesPerSecond / 1e6:0.0} MB/s";
+        detail.Text = Localization.Format($"{p * size / 1e6:0} of {size / 1e6:0} MB  ·  {bytesPerSecond / 1e6:0.0} MB/s");
     }
 
     public void Unpacking()
     {
         Enter("unpack");
-        detail.Text = "Unpacking Excalibur's tools";
+        detail.Text = Localization.Text("Unpacking Excalibur's tools");
     }
 
     public void DriverStep(int n)
@@ -118,7 +118,7 @@ public sealed class InstallProgress : UserControl
             r.Icon.Foreground = Look.Brush(Look.Dim);
             r.Icon.IsVisible = true;
             r.Dots.IsVisible = false;
-            r.Time.Text = "reused";
+            r.Time.Text = Localization.Text("reused");
         }
         Enter(DriverSteps[n - 1].Key);
     }
@@ -134,7 +134,7 @@ public sealed class InstallProgress : UserControl
             var n = int.Parse(m.Groups[1].Value);
             var of = int.Parse(m.Groups[2].Value);
             fraction = (double)n / of;
-            detail.Text = $"Reading {m.Groups[3].Value}  ({n} of {of})";
+            detail.Text = Localization.Format($"Reading {m.Groups[3].Value}  ({n} of {of})");
             return;
         }
         detail.Text = Summary(text) ?? detail.Text;
@@ -143,15 +143,15 @@ public sealed class InstallProgress : UserControl
     static string? Summary(string text)
     {
         if (text.StartsWith("building ") || text.StartsWith("built ")) return char.ToUpper(text[0]) + text[1..];
-        if (text.Contains("already built for this release")) return "Nothing changed since the last build, so reusing it";
-        if (text.Contains("FFDec output is current")) return "Your game hasn't changed, so reusing the last read";
-        if (text.Contains("renamed")) return "Naming the game's code";
-        if (text.Contains("aliases")) return "Applying Excalibur's names";
-        if (text.Contains("splices")) return "Fixing code the decompiler missed";
-        if (text.Contains("staged") && text.Contains("files for")) return "Preparing the converter";
+        if (text.Contains("already built for this release")) return Localization.Text("Nothing changed since the last build, so reusing it");
+        if (text.Contains("FFDec output is current")) return Localization.Text("Your game hasn't changed, so reusing the last read");
+        if (text.Contains("renamed")) return Localization.Text("Naming the game's code");
+        if (text.Contains("aliases")) return Localization.Text("Applying Excalibur's names");
+        if (text.Contains("splices")) return Localization.Text("Fixing code the decompiler missed");
+        if (text.Contains("staged") && text.Contains("files for")) return Localization.Text("Preparing the converter");
         if (text.StartsWith("Excalibur tree at")) return "Adding Excalibur to the game's code";
-        if (text.Contains("conversion tables from the cache")) return "Using the shipped conversion tables";
-        if (text.Contains("conversion cache hit")) return "Nothing changed since the last build, so reusing it";
+        if (text.Contains("conversion tables from the cache")) return Localization.Text("Using the shipped conversion tables");
+        if (text.Contains("conversion cache hit")) return Localization.Text("Nothing changed since the last build, so reusing it");
         if (text.Contains("files converted")) return text.Replace("files converted", "files converted to Haxe");
         if (text.StartsWith("native fixes in")) return "Applied the engine's fixes to " + text.Split(':')[1].Trim().Split(',')[0];
         if (text.StartsWith("exported ")) return "Converted code ready";
@@ -236,7 +236,7 @@ public sealed class InstallProgress : UserControl
         var done = took.Values.Sum() + elapsed;
         bar.Value = Math.Clamp(done / (done + left), 0, 1);
         if (rows.TryGetValue(active, out var r)) r.Time.Text = Clock(elapsed);
-        times.Text = $"{Clock(total.Elapsed.TotalSeconds)} elapsed  ·  about {Clock(left)} left";
+        times.Text = Localization.Format($"{Clock(total.Elapsed.TotalSeconds)} elapsed  ·  about {Clock(left)} left");
     }
 
     public void Finish(bool ok)
