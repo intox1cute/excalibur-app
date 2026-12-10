@@ -166,6 +166,11 @@ public static class Ui
             Say($"That file isn't there any more: {file}");
             return false;
         }
+        if (OperatingSystem.IsWindows() && Path.GetExtension(file).Equals(".json", StringComparison.OrdinalIgnoreCase))
+        {
+            var notepad = Path.Combine(Environment.SystemDirectory, "notepad.exe");
+            return Start(new System.Diagnostics.ProcessStartInfo(notepad, [file]), file);
+        }
         return Start(new System.Diagnostics.ProcessStartInfo(file) { UseShellExecute = true }, file);
     }
 
