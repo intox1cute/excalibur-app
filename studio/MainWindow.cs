@@ -44,19 +44,37 @@ public sealed class MainWindow : Window
     Action mainAction = () => { };
     OnlineService? online;
     OnlinePage? onlinePage;
+    readonly TextBlock profileName = new() { TextTrimming = TextTrimming.CharacterEllipsis, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+    readonly TextBlock profileRole = new() { FontSize = 11, VerticalAlignment = VerticalAlignment.Center };
+    readonly EllipseGeometry avatarClip = new() { Center = new Point(16, 16), RadiusX = 16, RadiusY = 16 };
+    readonly Image profileAvatar = new() { Width = 32, Height = 32, Stretch = Stretch.UniformToFill };
+    string? profileAvatarKey;
+    bool startingGame;
 
-    public MainWindow(Project project)
+    readonly LauncherAccess access;
+    bool CanShow(string name) => name switch
     {
+        "players" => access.Admin,
+        "server" or "logs" => access.Owner,
+        _ => true,
+    };
+
+    public MainWindow(Project project, LauncherAccess access)
+    {
+        this.access = access;
         this.project = project;
         state = new AppState(project);
         engine = new EngineKit(project);
         Title = "Excalibur";
+#if ACCESS_TEST_PROFILE
+        Title = "Excalibur · Test member";
+#endif
         using (var icon = Avalonia.Platform.AssetLoader.Open(new Uri("avares://Excalibur/Assets/Excalibur.ico")))
             Icon = new WindowIcon(icon);
-        Width = 1120;
-        Height = 700;
-        MinWidth = 960;
-        MinHeight = 620;
+        Width = SignInScreen.WindowWidth;
+        Height = SignInScreen.WindowHeight;
+        MinWidth = SignInScreen.WindowMinWidth;
+        MinHeight = SignInScreen.WindowMinHeight;
         Background = Look.Brush(Look.Back);
         Look.Apply(Styles);
         detail.PropertyChanged += (_, e) => { if (e.Property == TextBlock.TextProperty) detail.IsVisible = !string.IsNullOrEmpty(detail.Text); };
@@ -101,17 +119,18 @@ public sealed class MainWindow : Window
                     return why;
                 },
                 () => _ = CleanRebuild(), () => official ? latestOfficial != null : latest != null,
-                original => _ = SwapLauncher(original), () => Show("logs"), DeleteSeparateNow)) { IsVisible = false };
+                original => _ = SwapLauncher(original), () => Show("logs"), DeleteSeparateNow,
+                () => access.Owner, SelectManagedRegion)) { IsVisible = false };
         home.AddOverlay(gameSettings);
         state.Changed += gameSettings.Refresh;
         pages.Add("home", "Home", Look.Home, () => home)
             .Add("replays", "Replays", Look.Play, () => new ReplaysPage(new ReplayLibrary(state), state))
             .Add("mods", "Mods", Look.Wrench, () => new ModsPage(new ModLibrary(state), state))
-            .Add("setups", "Setups", Look.Tag, () => new SetupsPage(new SetupLibrary(state), state))
             .Add("online", "Online", Look.Pulse, () => onlinePage ??= MakeOnline())
             .Add("server", "Server", Look.Server, () => new ServerPage(engine, () => game, () => latest))
             .Add("logs", "Logs", Look.Logs, () => new LogsPage(game, log))
             .Add("settings", "Settings", Look.Tune, () => new SettingsPage(SettingsModel()));
+        pages.Add("players", "Players", Look.Pulse, access.Players);
         foreach (var p in pages.All) nav[p.Key] = Look.Nav(p.Title, p.Icon, () => Show(p.Key));
 
         Grid.SetColumn(page, 1);
@@ -136,6 +155,7 @@ public sealed class MainWindow : Window
             if (OldVersions.KeepAll && await OldVersions.EnsurePackAsync() == null && OldVersions.Missing().Count > 0) OldVersions.Job.GetAll();
         };
         new DispatcherTimer(TimeSpan.FromMinutes(30), DispatcherPriority.Background, (_, _) => { if (!working) _ = CheckOnline(); }).Start();
+        ConfigureAccess((Grid)Content);
         new DispatcherTimer(TimeSpan.FromSeconds(3), DispatcherPriority.Background, (_, _) =>
         {
             if (working) return;
@@ -146,18 +166,107 @@ public sealed class MainWindow : Window
     }
 
 
+    void ConfigureAccess(Grid shell)
+    {
+        var client = access;
+        var gate = new SignInScreen(game ?? GameFinder.SteamInstall(), configured: true);
+        var status = gate.Status;
+        var button = gate.SignIn;
+        button.IsVisible = false;
+        Content = gate;
+        bool busy = false;
+        bool? wasAdmin = null;
+        async Task Check(bool login)
+        {
+            if (busy) return;
+            busy = true;
+            button.IsEnabled = false;
+            try
+            {
+                if (login)
+                {
+                    status.Text = "Finish signing in with Discord in your browser.";
+                    await client.SignIn();
+                }
+                else await client.Refresh();
+                foreach (var (name, navButton) in nav)
+                    navButton.IsVisible = CanShow(name);
+                onlinePage?.RefreshAccess();
+                if (!CanShow(current)) Show("home");
+                else if (client.Admin && wasAdmin != client.Owner && current == "players") Show("players");
+                wasAdmin = client.Owner;
+                RefreshProfile();
+                Content = client.Approved ? shell : gate;
+                if (client.Approved) Refresh();
+                button.IsVisible = client.Account == null;
+                status.Text = (string?)client.Account?["status"] switch
+                {
+                    "pending" => "Thanks. Your request is awaiting review.",
+                    "rejected" => "Your request was declined. You can try again if the administrator reopens it.",
+                    "banned" => "Access to Excalibur has been suspended.",
+                    _ => "Sign in with Discord to request access."
+                };
+            }
+            catch (Exception)
+            {
+                Content = gate;
+                button.IsVisible = client.Account == null;
+                status.Text = "Could not confirm access. Check your connection and try again.";
+            }
+            finally { busy = false; button.IsEnabled = true; }
+        }
+        button.Click += async (_, _) => await Check(true);
+        Opened += async (_, _) => await Check(false);
+        var timer = new DispatcherTimer(TimeSpan.FromSeconds(5), DispatcherPriority.Background, (_, _) => _ = Check(false));
+        timer.Start();
+        Closed += (_, _) => timer.Stop();
+    }
+
     Control Sidebar()
     {
         var word = new TextBlock { Text = "EXCALIBUR", FontSize = 28, FontWeight = FontWeight.Black, LetterSpacing = 4, Foreground = Look.Brush(Look.Accent) };
         var sub = new TextBlock { Text = "for Brawlhalla", FontSize = 12, Foreground = Look.Brush(Look.Dim), Margin = new Thickness(2, 0, 0, 0) };
         var list = new StackPanel { Spacing = 4, Margin = new Thickness(0, 34, 0, 0) };
         foreach (var p in pages.All) list.Children.Add(nav[p.Key]);
+        profileAvatar.Clip = avatarClip;
+        var avatar = new Border { Width = 32, Height = 32, CornerRadius = new CornerRadius(16), Background = Look.Brush(Look.Raised), Child = profileAvatar };
+        var role = new Border { Padding = new Thickness(5, 3), CornerRadius = new CornerRadius(5), Background = Look.Brush(Look.Raised), VerticalAlignment = VerticalAlignment.Center, Child = profileRole };
+        var profile = new Grid { ColumnDefinitions = new ColumnDefinitions("32,*,Auto"), ColumnSpacing = 7, Width = 195,
+            HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 14, 0, 0), Children = { avatar, profileName, role } };
+        Grid.SetColumn(profileName, 1);
+        Grid.SetColumn(role, 2);
+        Grid.SetRow(profile, 1);
         return new Border
         {
             Background = Look.Brush(Look.Side), Padding = new Thickness(18, 28, 18, 20),
             BorderBrush = Look.Brush(Look.Line), BorderThickness = new Thickness(0, 0, 1, 0),
-            Child = new StackPanel { Children = { word, sub, list } },
+            Child = new Grid { RowDefinitions = new RowDefinitions("*,Auto"), Children = { new StackPanel { Children = { word, sub, list } }, profile } },
         };
+    }
+
+    void RefreshProfile()
+    {
+        profileName.Text = (string?)access.Account?["discord_name"];
+        ToolTip.SetTip(profileName, profileName.Text);
+        profileRole.Text = access.Admin ? "Admin" : "Player";
+        profileRole.Foreground = Look.Brush(access.Admin ? Look.Accent : Look.Dim);
+        var key = access.AvatarKey;
+        if (profileAvatarKey == key) return;
+        profileAvatarKey = key;
+        (profileAvatar.Source as IDisposable)?.Dispose();
+        profileAvatar.Source = null;
+        if (key != null) _ = PaintAvatar(key);
+    }
+
+    async Task PaintAvatar(string key)
+    {
+        var bitmap = await access.LoadAvatarAsync();
+        if (profileAvatarKey == key)
+        {
+            profileAvatar.Source = bitmap;
+            if (bitmap == null) profileAvatarKey = null;
+        }
+        else bitmap?.Dispose();
     }
 
     static Button RoundButton(string icon) => new()
@@ -392,6 +501,26 @@ public sealed class MainWindow : Window
         return grid;
     }
 
+    ServerEntry? SelectedRegion(GameSettings settings) =>
+        settings.ManagedRegions().FirstOrDefault(r => r.Address == access.RegionAddress);
+
+    string? SelectManagedRegion(ServerEntry region)
+    {
+        try
+        {
+            var settings = new GameSettings(state);
+            if (!settings.State.GameRunning) settings.ClearNextManagedRegion();
+            access.SelectRegion(region);
+            Refresh();
+            return null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            Notify("Server region", "Couldn't save your choice. Try again.", NotificationType.Warning);
+            return e.Message;
+        }
+    }
+
     SettingsView SettingsModel() => new(
         game, game == null ? null : EngineKit.Installed(game), Have, game == null ? null : EngineKit.OfficialInstalled(game),
         latestOfficial?.Name, latestApp?.Name, appUpdate.IsVisible, everythingArmed,
@@ -411,20 +540,23 @@ public sealed class MainWindow : Window
         var settings = new GameSettings(state);
         online ??= new OnlineService(new Net.ServerAccounts(Net.ServerAccounts.DefaultFile, () => settings.ServerFile));
         return new OnlinePage(online, new OnlineHooks(
-            () => OnlineService.KnownServers(settings),
+            () => access.Owner ? OnlineService.KnownServers(settings) : settings.ManagedRegions(),
             online.UseAsync,
-            s => settings.UseServer(s.Host, s.Port),
+            s => settings.ManagedRegions().Any(r => r.Same(s.Host, s.Port))
+                ? SelectManagedRegion(s) : "This region isn't managed by Excalibur.",
             () => state.Paths?.GameReplays ?? state.Paths?.Replays,
             Ui.Browse,
             s => ServerStatus.FetchAsync(s.Host, s.Port),
             () => DateTime.Now,
             () => new ModLibrary(state).Load(),
             (entry, package, uploader) => new ModLibrary(state).InstallDownload(entry, package, uploader),
-            () => state.Game));
+            () => state.Game,
+            () => access.Owner));
     }
 
     void Show(string name)
     {
+        if (!CanShow(name)) return;
         var info = pages.Find(name);
         current = info.Key;
         if (info.Key != "home") gameSettings.IsVisible = false;
@@ -461,7 +593,7 @@ public sealed class MainWindow : Window
 
     async Task UpdateServer()
     {
-        if (working || latest?.ServerPackage is not { } package || !HostedServer.UpdateAvailable(package)) return;
+        if (!access.Owner || working || latest?.ServerPackage is not { } package || !HostedServer.UpdateAvailable(package)) return;
         if (engine.Python is not { } python) return;
         if (HostedServer.Running && (await ServerStatus.FetchAsync(HostedServer.Address))?.Players is not 0) return;
         try
@@ -504,7 +636,7 @@ public sealed class MainWindow : Window
         var copy = GameCopy.IsCopy(game);
         var steam = copy ? SteamSide(false) : default;
         var filesNote = CheckFiles(latest?.GameFileList);
-        main.IsEnabled = !running;
+        main.IsEnabled = !running && !startingGame;
         if (game == null)
         {
             Status("Brawlhalla not found", "Install it from Steam, or show where it is.", "Locate", Look.Folder, () => _ = Locate());
@@ -572,7 +704,8 @@ public sealed class MainWindow : Window
         }
         else
         {
-            Status(running ? "Playing" : "Ready to play", running ? "" : GameCopy.Behind(copy, installed, have, SteamSide(false).Changed, "Excalibur") ?? "Everything is up to date.",
+            Status(running ? "Playing" : "Ready to play",
+                running ? "" : GameCopy.Behind(copy, installed, have, SteamSide(false).Changed, "Excalibur") ?? "Everything is up to date.",
                 "Play", Look.Play, () => _ = PlayExcalibur());
         }
         if (running && title.Text is "Ready to install" or "Update available") detail.Text = "Close Brawlhalla first.";
@@ -1038,8 +1171,19 @@ public sealed class MainWindow : Window
 
     async Task PlayExcalibur()
     {
-        if (working || game is not { } target || GameFinder.GameRunning()) return;
+        if (startingGame || working || game is not { } target || GameFinder.GameRunning()) return;
+        startingGame = true;
         main.IsEnabled = false;
+        try { await LaunchExcalibur(target); }
+        finally
+        {
+            startingGame = false;
+            Refresh();
+        }
+    }
+
+    async Task LaunchExcalibur(string target)
+    {
         if (GameCopy.IsCopy(target))
         {
             var steam = await Task.Run(() => GameCopy.SteamState(target, GameFinder.SteamInstall(), _ => false));
@@ -1052,6 +1196,19 @@ public sealed class MainWindow : Window
         }
         if (!EngineKit.InstalledGameMatches(target, false)) { Refresh(); return; }
         var settings = new GameSettings(state);
+        try
+        {
+            var requested = settings.NextManagedRegion();
+            var region = requested ?? SelectedRegion(settings) ?? await ServerStatus.SelectRegionAsync(settings.ManagedRegions());
+            settings.SetGameTicket(region, await access.GameTicket());
+            if (requested != null) access.SelectRegion(region);
+        }
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or InvalidOperationException or IOException or UnauthorizedAccessException)
+        {
+            Notify("Excalibur access", "Couldn't get permission to start the game. Check your sign-in and connection.", NotificationType.Warning);
+            Refresh();
+            return;
+        }
         var engineOptions = settings.Engine();
         if (engineOptions.SpecialK && engineOptions.SpecialKWorks && SpecialKTool.Installed)
         {

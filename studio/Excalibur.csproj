@@ -14,6 +14,7 @@
 
   <ItemGroup>
     <AvaloniaResource Include="Assets/Excalibur.ico" />
+    <EmbeddedResource Include="Assets/regions.json" LogicalName="Excalibur.Regions" />
     <PackageReference Include="Avalonia" Version="$(AvaloniaVersion)" />
     <PackageReference Include="Avalonia.Desktop" Version="$(AvaloniaVersion)" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="$(AvaloniaVersion)" />
@@ -29,6 +30,7 @@
     <AssemblyMetadata Include="OfficialRepo" Value="$(OfficialRepo)" Condition="'$(OfficialRepo)' != ''" />
     <AssemblyMetadata Include="ReleaseMirror" Value="$(ReleaseMirror)" Condition="'$(ReleaseMirror)' != ''" />
     <AssemblyMetadata Include="AppVersion" Value="$(AppVersion)" Condition="'$(AppVersion)' != ''" />
+    <AssemblyMetadata Include="AccessUrl" Value="$(AccessUrl)" Condition="'$(AccessUrl)' != ''" />
   </ItemGroup>
 
 </Project>

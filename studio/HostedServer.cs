@@ -334,18 +334,39 @@ public static class ServerStatus
         return await FetchAsync(address[..at], port);
     }
 
-    public static async Task<ServerInfo?> FetchAsync(string host, int port)
+    public static Task<ServerInfo?> FetchAsync(string host, int port) =>
+        FetchAsync([$"http://{host}:{port + 1}/info", $"https://{host}:{port + 1}/info"]);
+
+    public static async Task<ServerEntry> SelectRegionAsync(IReadOnlyList<ServerEntry> regions)
+    {
+        if (regions.Count == 0) throw new InvalidOperationException("No Excalibur regions are configured.");
+        if (regions.Count == 1) return regions[0];
+
+        var statuses = await Task.WhenAll(regions.Select(async region =>
+            (Region: region, Status: region.StatusUrl is { } url
+                ? await FetchAsync([url.AbsoluteUri])
+                : await FetchAsync(region.Host, region.Port))));
+        var available = statuses.Where(entry => entry.Status != null).ToArray();
+        if (available.Length == 0) return regions[Random.Shared.Next(regions.Count)];
+
+        var mostPlayers = available.Max(entry => entry.Status!.Players);
+        var busiest = available.Where(entry => entry.Status!.Players == mostPlayers).ToArray();
+        return busiest[Random.Shared.Next(busiest.Length)].Region;
+    }
+
+    static async Task<ServerInfo?> FetchAsync(IReadOnlyList<string> urls)
     {
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(4) };
-        foreach (var scheme in new[] { "http", "https" })
+        foreach (var url in urls)
         {
             try
             {
-                var info = JsonNode.Parse(await http.GetStringAsync($"{scheme}://{host}:{port + 1}/info"))!;
+                var info = JsonNode.Parse(await http.GetStringAsync(url))!;
                 var activity = info["activity"] as JsonObject;
                 var shown = Shown.Select(k => (k, activity?[k]?.GetValue<int>() ?? 0)).Where(a => a.Item2 > 0).ToList();
                 return new ServerInfo((string?)info["name"] ?? "Excalibur server", info["players"]?.GetValue<int>() ?? 0, shown,
-                    info["sign_in"]?.GetValue<bool>() ?? false, info["whitelist"]?.GetValue<bool>() ?? false, scheme == "https");
+                    info["sign_in"]?.GetValue<bool>() ?? false, info["whitelist"]?.GetValue<bool>() ?? false,
+                    url.StartsWith("https://", StringComparison.OrdinalIgnoreCase));
             }
             catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException
                                           or InvalidOperationException or FormatException or NullReferenceException) { }

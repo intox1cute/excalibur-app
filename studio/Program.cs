@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Controls;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
 
@@ -27,7 +28,16 @@ public sealed class App : Application
             FolderMigration.MoveStudioFiles();
             FolderMigration.PruneEngineIndex();
             FolderMigration.MoveBuildFolders();
-            desktop.MainWindow = new MainWindow(Project.Find());
+            var access = LauncherAccess.Create();
+            desktop.MainWindow = access == null
+                ? new Window
+                {
+                    Title = "Excalibur · Sign in",
+                    Width = SignInScreen.WindowWidth, Height = SignInScreen.WindowHeight,
+                    MinWidth = SignInScreen.WindowMinWidth, MinHeight = SignInScreen.WindowMinHeight,
+                    Content = new SignInScreen(GameFinder.SteamInstall(), configured: false)
+                }
+                : new MainWindow(Project.Find(), access);
         }
         base.OnFrameworkInitializationCompleted();
     }

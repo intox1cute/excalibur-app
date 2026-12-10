@@ -27,7 +27,7 @@ public sealed record EngineOptions(string Renderer, string DisplayMode, bool Vsy
     static string? Text(JsonNode? node) => node is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
 }
 
-public sealed record ServerEntry(string Name, string Host, int Port)
+public sealed record ServerEntry(string Name, string Host, int Port, Uri? StatusUrl = null)
 {
     public string Address => Host + ":" + Port;
 
@@ -151,16 +151,61 @@ public sealed class GameSettings(AppState state)
     public int ExportQuality() => Whole(Mods()["replayExportQuality"]) is { } n && n >= 50 && n <= 100 ? n : 90;
     public bool? SetExportQuality(int q) => Change(new JsonObject { ["replayExportQuality"] = q });
 
-    public IReadOnlyList<ServerEntry> Servers()
+    static readonly Lazy<IReadOnlyList<ServerEntry>> Regions = new(() =>
     {
-        if (Mods()["servers"] is not JsonArray list) return [];
+        using var catalog = typeof(GameSettings).Assembly.GetManifestResourceStream("Excalibur.Regions")
+            ?? throw new InvalidOperationException("The Excalibur region catalog is missing.");
+        return ReadServers(JsonNode.Parse(catalog), managed: true);
+    });
+
+    public IReadOnlyList<ServerEntry> Servers() => Regions.Value
+        .Concat(ReadServers(Mods()["servers"]))
+        .DistinctBy(s => (s.Host.ToUpperInvariant(), s.Port)).ToArray();
+
+    public IReadOnlyList<ServerEntry> ManagedRegions() => Regions.Value;
+
+    public ServerEntry? NextManagedRegion()
+    {
+        var address = ServerFile is { } file ? JsonFiles.Read(file)?["next_region"] as JsonValue : null;
+        return address != null && address.TryGetValue<string>(out var value)
+            ? Regions.Value.FirstOrDefault(r => r.Address == value) : null;
+    }
+
+    public void ClearNextManagedRegion()
+    {
+        if (ServerFile is not { } file || JsonFiles.Read(file) is not JsonObject cfg || !cfg.Remove("next_region")) return;
+        JsonFiles.Write(file, cfg);
+    }
+
+    public void SetGameTicket(ServerEntry region, string ticket)
+    {
+        if (UseServer(region.Host, region.Port) is { } reason)
+            throw new InvalidOperationException(reason);
+        var file = ServerFile ?? throw new InvalidOperationException("The game configuration is unavailable.");
+        var cfg = JsonFiles.Read(file) as JsonObject ?? throw new InvalidOperationException("The game configuration is unavailable.");
+        cfg["token"] = ticket;
+        cfg.Remove("next_region");
+        cfg["managed_regions"] = new JsonArray(ManagedRegions().Select(r => (JsonNode)new JsonObject
+            { ["name"] = r.Name, ["host"] = r.Host, ["port"] = r.Port }).ToArray());
+        cfg.Remove("account");
+        JsonFiles.Write(file, cfg);
+    }
+
+    static IReadOnlyList<ServerEntry> ReadServers(JsonNode? source, bool managed = false)
+    {
+        if (source is not JsonArray list) return [];
         var result = new List<ServerEntry>();
         foreach (var item in list)
         {
             if (item is not JsonObject o || o["host"] is not JsonValue h || !h.TryGetValue<string>(out var host) || host.Length == 0) continue;
             var port = Whole(o["port"]) ?? DefaultPort;
+            if (port is < 1 or > 65535) continue;
             var name = o["name"] is JsonValue n && n.TryGetValue<string>(out var s) && s.Length > 0 ? s : host;
-            result.Add(new ServerEntry(name, host, port));
+            Uri? statusUrl = null;
+            if (managed && o["status_url"] is JsonValue status && status.TryGetValue<string>(out var url)
+                && Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps)
+                statusUrl = uri;
+            result.Add(new ServerEntry(name, host, port, statusUrl));
         }
         return result;
     }

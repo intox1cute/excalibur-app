@@ -350,7 +350,6 @@ public sealed class EngineKit(Project project)
             if (Steps.TryParse(text) is var (n, _, _)) step(n);
         }, cancel, fresh);
         if (code != 0) throw new InvalidOperationException(Steps.Failure(lastFailure));
-        if (HostedServer.Downloaded) AddOwnServer(game);
     }
 
     public static void AddOwnServer(string game)

@@ -10,7 +10,8 @@ namespace ExcaliburStudio;
 
 public sealed record SettingsActions(Action Close, Action Repair, Func<string, Task<string?>> MoveEngine, Func<bool> Busy,
     Func<Task<string?>>? SwitchPlace = null, Action? CleanRebuild = null, Func<bool>? CanCleanRebuild = null,
-    Action<bool>? UseOriginal = null, Action? ViewLogs = null, Func<Task<string?>>? DeleteSeparate = null);
+    Action<bool>? UseOriginal = null, Action? ViewLogs = null, Func<Task<string?>>? DeleteSeparate = null,
+    Func<bool>? IsAdmin = null, Func<ServerEntry, string?>? SelectRegion = null);
 
 public sealed class GameSettingsPanel : UserControl
 {
@@ -276,6 +277,17 @@ public sealed class GameSettingsPanel : UserControl
 
     void Server()
     {
+        if (actions.IsAdmin?.Invoke() == false)
+        {
+            Group("Regions", "Choose where to play on your next launch.");
+            foreach (var region in settings.ManagedRegions())
+                Row(region.Name, "", Look.Secondary("Select", Look.Check, () =>
+                {
+                    var why = actions.SelectRegion?.Invoke(region);
+                    note.Text = why ?? $"Selected {region.Name}.";
+                }));
+            return;
+        }
         var current = settings.Current();
         var mainServer = settings.Main();
         Group("Playing on", current == null ? "No server is set, so the game uses its release's main server." : current.Address);
@@ -292,7 +304,8 @@ public sealed class GameSettingsPanel : UserControl
             {
                 var use = Look.Secondary("Use", Look.Check, () =>
                 {
-                    var why = settings.UseServer(s.Host, s.Port);
+                    var why = settings.ManagedRegions().Any(r => r.Same(s.Host, s.Port)) && actions.SelectRegion != null
+                        ? actions.SelectRegion(s) : settings.UseServer(s.Host, s.Port);
                     note.Text = why ?? $"The game plays on {s.Address} from its next start. If you signed in there before, that sign-in is used.";
                     if (why == null) Show("server");
                 });

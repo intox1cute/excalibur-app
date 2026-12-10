@@ -18,7 +18,8 @@ public sealed record OnlineHooks(
     Func<DateTime> Now,
     Func<IReadOnlyList<ModInfo>>? LocalMods = null,
     Func<string, byte[], string, string?>? Install = null,
-    Func<string?>? Game = null);
+    Func<string?>? Game = null,
+    Func<bool>? CanManage = null);
 
 public sealed partial class OnlinePage : UserControl
 {
@@ -158,7 +159,7 @@ public sealed partial class OnlinePage : UserControl
         {
             account.Children.Add(Look.Secondary("Reconnect", Look.Refresh, data.Reconnect));
         }
-        var admin = data.State == LinkState.Online && data.IsAdmin;
+        var admin = (hooks.CanManage?.Invoke() ?? true) && data.State == LinkState.Online && data.IsAdmin;
         tabButtons["admin"].IsVisible = admin;
         if (!admin && tab == "admin" && data.State == LinkState.Online) Show("leaderboard");
         var wasOnline = shownState == LinkState.Online;
@@ -212,6 +213,7 @@ public sealed partial class OnlinePage : UserControl
     public void Show(string key)
     {
         if (key == "stats" || key == "servers") key = "server";
+        if (key is "server" or "admin" && hooks.CanManage?.Invoke() == false) key = "leaderboard";
         if (key == "code") key = "matches";
         if (key != tab) said.Text = "";
         tab = key;
@@ -233,6 +235,14 @@ public sealed partial class OnlinePage : UserControl
             "admin" => Admin(mine),
             _ => Task.CompletedTask,
         };
+    }
+
+    public void RefreshAccess()
+    {
+        var canManage = hooks.CanManage?.Invoke() ?? true;
+        tabButtons["server"].IsVisible = canManage;
+        tabButtons["admin"].IsVisible = canManage && data.State == LinkState.Online && data.IsAdmin;
+        if (!canManage && tab is "server" or "admin") Show("leaderboard");
     }
 
     public void ShowProfile(string query)

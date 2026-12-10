@@ -11,6 +11,7 @@ Excalibur.exe on Windows, Excalibur on Linux and macOS. Needs the .NET 10 SDK.
 from __future__ import annotations
 
 import argparse
+import os
 from pathlib import Path
 import platform
 import subprocess
@@ -30,6 +31,8 @@ def publish_command(rid: str, repo: str | None = None, repos: dict[str, str] | N
     extra += [f"-p:ReleaseMirror={mirror}"] if mirror else []
     extra += [f"-p:{product.capitalize()}Repo={name}" for product, name in (repos or {}).items() if name]
     extra += [f"-p:AppVersion={version}"] if version else []
+    if access_url := os.environ.get("EXCALIBUR_ACCESS_URL"):
+        extra.append(f"-p:AccessUrl={access_url}")
     extra += [f"-p:ApplicationIcon={icon}"] if icon and rid.startswith("win") else []
     return ["dotnet", "publish", str(ROOT / "studio" / "Excalibur.csproj"), "-c", "Release", "-r", rid,
             "--self-contained", "true", "-p:PublishSingleFile=true", "-p:IncludeNativeLibrariesForSelfExtract=true", "-p:DebugType=none",
