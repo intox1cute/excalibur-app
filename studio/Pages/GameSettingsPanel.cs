@@ -523,7 +523,7 @@ public sealed class GameSettingsPanel : UserControl
         for (var i = 0; i < shown.Count; i++)
         {
             var (help, place) = shown[i];
-            help.Text = $"{place.Help}\n{place.Path} Â· {(sizes[i] < 0 ? "not made yet" : sizes[i] == 0 ? "empty" : Size(sizes[i]))}";
+            help.Text = $"{place.Help}\n{place.Path} · {(sizes[i] < 0 ? "not made yet" : sizes[i] == 0 ? "empty" : Size(sizes[i]))}";
         }
     }
 
@@ -561,7 +561,7 @@ public sealed class GameSettingsPanel : UserControl
         var controls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
         if (SpecialKTool.Installed)
         {
-            var update = Look.Secondary(Localization.Text("Checkingâ€¦"), Look.Refresh, () => _ = UpdateSpecialK());
+            var update = Look.Secondary(Localization.Text("Checking…"), Look.Refresh, () => _ = UpdateSpecialK());
             update.IsEnabled = false;
             controls.Children.Add(update);
             _ = CheckSpecialKUpdate(update);
@@ -648,7 +648,7 @@ public sealed class GameSettingsPanel : UserControl
     void Group(string title, string? sub)
     {
         var stack = new StackPanel { Spacing = 2, Margin = new Thickness(0, body.Children.Count == 0 ? 0 : 18, 0, 4) };
-        stack.Children.Add(new TextBlock { Text = title.ToUpperInvariant(), FontSize = 11, LetterSpacing = 1.5, FontWeight = FontWeight.SemiBold, Foreground = Look.Brush(Look.Accent) });
+        stack.Children.Add(new TextBlock { Text = Localization.Heading(title), FontSize = 11, LetterSpacing = 1.5, FontWeight = FontWeight.SemiBold, Foreground = Look.Brush(Look.Accent) });
         if (sub != null) stack.Children.Add(Dim(sub));
         body.Children.Add(stack);
     }

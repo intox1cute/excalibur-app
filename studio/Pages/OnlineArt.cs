@@ -158,7 +158,7 @@ public sealed partial class OnlinePage
 
     static TextBlock Caption(string text) => new()
     {
-        Text = text.ToUpperInvariant(), FontSize = 12, LetterSpacing = 1, FontWeight = FontWeight.Black, Foreground = Look.Brush(Look.Dim),
+        Text = Localization.Heading(text), FontSize = 12, LetterSpacing = 1, FontWeight = FontWeight.Black, Foreground = Look.Brush(Look.Dim),
         Margin = new Thickness(0, 10, 0, 4),
     };
 

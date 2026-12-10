@@ -81,7 +81,7 @@ public static class Look
                     Children =
                     {
                         Icon(icon, 15, Dim),
-                        new TextBlock { Text = label.ToUpperInvariant(), FontSize = 11, LetterSpacing = 1.5, Foreground = Brush(Dim), FontWeight = FontWeight.SemiBold },
+                        new TextBlock { Text = Localization.Heading(label), FontSize = 11, LetterSpacing = 1.5, Foreground = Brush(Dim), FontWeight = FontWeight.SemiBold },
                     },
                 },
                 value, sub,

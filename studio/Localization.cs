@@ -30,7 +30,7 @@ internal static class Localization
         catch (UnauthorizedAccessException) { return false; }
     }
 
-    sealed record Message(string Key, object?[]? Arguments);
+    sealed record Message(string Key, object?[]? Arguments, bool Uppercase = false);
     static readonly ConditionalWeakTable<string, Message> Messages = new();
 
     static string Render(Message message)
@@ -39,6 +39,7 @@ internal static class Localization
         if (message.Arguments != null)
             value = string.Format(CultureInfo.CurrentCulture, value, message.Arguments.Select(arg =>
                 arg is string text ? Translate(text) : arg).ToArray());
+        if (message.Uppercase) value = value.ToUpperInvariant();
         if (value.Length == 0) return value;
         var result = new string(value.AsSpan());
         Messages.Add(result, message);
@@ -46,6 +47,9 @@ internal static class Localization
     }
 
     public static string Text(string message) => Render(new Message(message, null));
+    public static string Heading(string value) => Messages.TryGetValue(value, out var message)
+        ? Render(message with { Uppercase = true }) : value.ToUpperInvariant();
+
     public static string Format(FormattableString message) => Render(new Message(message.Format, message.GetArguments()));
     static string Translate(string value) => Messages.TryGetValue(value, out var message) ? Render(message) : value;
 
