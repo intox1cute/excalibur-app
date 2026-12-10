@@ -1051,6 +1051,17 @@ public sealed class MainWindow : Window
             }
         }
         if (!EngineKit.InstalledGameMatches(target, false)) { Refresh(); return; }
+        var settings = new GameSettings(state);
+        var engineOptions = settings.Engine();
+        if (engineOptions.SpecialK && engineOptions.SpecialKWorks && SpecialKTool.Installed)
+        {
+            try { SpecialKTool.ApplyFrameRate(target, settings.FrameRate()); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+            {
+                log.Append("Special K FPS setting: " + e.Message);
+                Notify("Special K", "Couldn't apply the launcher FPS limit. See Logs.", NotificationType.Warning);
+            }
+        }
         GameFinder.Play(target);
         Refresh();
     }

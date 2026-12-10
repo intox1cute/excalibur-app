@@ -547,9 +547,36 @@ public sealed class GameSettingsPanel : UserControl
                    + (version != null && SpecialKTool.Installed ? $" You have {version}." : "");
         var controls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
         if (SpecialKTool.Installed)
-            controls.Children.Add(Look.Secondary("Update", Look.Refresh, () => _ = UpdateSpecialK()));
+        {
+            var update = Look.Secondary("Checking…", Look.Refresh, () => _ = UpdateSpecialK());
+            update.IsEnabled = false;
+            controls.Children.Add(update);
+            _ = CheckSpecialKUpdate(update);
+        }
         controls.Children.Add(specialK);
         Row("Special K", help, controls);
+    }
+
+    static async Task CheckSpecialKUpdate(Button button)
+    {
+        var label = "Update";
+        var enabled = true;
+        try
+        {
+            if (SpecialKTool.UpToDate(await SpecialKTool.LatestAsync()))
+            {
+                label = "Up to date";
+                enabled = false;
+            }
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException
+                                  or System.Text.Json.JsonException or InvalidOperationException)
+        {
+            label = "Retry check";
+        }
+        if (button.Content is StackPanel stack && stack.Children.OfType<TextBlock>().LastOrDefault() is { } text)
+            text.Text = label;
+        button.IsEnabled = enabled && !SpecialKTool.Busy;
     }
 
     async Task SetSpecialK(bool on)
@@ -572,6 +599,7 @@ public sealed class GameSettingsPanel : UserControl
 
     async Task UpdateSpecialK()
     {
+        if (SpecialKTool.Busy) return;
         if (settings.State.GameRunning)
         {
             note.Text = "Close Brawlhalla first.";

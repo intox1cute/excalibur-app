@@ -1,4 +1,7 @@
 using System.Security.Cryptography;
+using System.ComponentModel;
+using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 using SharpCompress.Archives;
 
@@ -20,6 +23,42 @@ public static class SpecialKTool
     public static bool Installed => File.Exists(Dll);
 
     public static bool Busy { get; private set; }
+    static SpecialKAsset? latest;
+    static DateTime checkedAt;
+
+    public static bool UpToDate(SpecialKAsset asset) =>
+        Installed && asset.Tag.Length > 0 && string.Equals(asset.Tag, Version(), StringComparison.OrdinalIgnoreCase);
+
+    public static async Task<SpecialKAsset> LatestAsync()
+    {
+        if (latest is { } cached && DateTime.UtcNow - checkedAt < TimeSpan.FromMinutes(10)) return cached;
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("ExcaliburApp/1.0");
+        http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+        var release = JsonNode.Parse(await http.GetStringAsync(LatestUrl));
+        var asset = Pick(release) ?? throw new InvalidOperationException("Its latest release has no download I can use.");
+        latest = asset;
+        checkedAt = DateTime.UtcNow;
+        return asset;
+    }
+
+    [DllImport("kernel32.dll", EntryPoint = "WritePrivateProfileStringW", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    static extern bool WriteProfile(string section, string key, string value, string file);
+
+    public static void ApplyFrameRate(string game, int fps)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var profile = Path.GetFullPath(Path.Combine(game, "dxgi.ini"));
+        void Write(string section, string key, string value)
+        {
+            if (!WriteProfile(section, key, value, profile)) throw new Win32Exception();
+        }
+        // Special K also has an automatic cap. The launcher owns the foreground limit.
+        Write("Render.DXGI", "AutoLowLatency", "false");
+        Write("Render.FrameRate", "IgnoreEnvironmentVars", "true");
+        Write("Render.FrameRate", "TargetFPS", Math.Max(fps, 0).ToString(CultureInfo.InvariantCulture));
+    }
 
     public static string? Version()
     {
@@ -75,10 +114,8 @@ public static class SpecialKTool
             using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
             http.DefaultRequestHeaders.UserAgent.ParseAdd("ExcaliburApp/1.0");
             http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
-            JsonNode? release;
-            using (var api = new CancellationTokenSource(TimeSpan.FromSeconds(15)))
-                release = JsonNode.Parse(await http.GetStringAsync(LatestUrl, api.Token));
-            if (Pick(release) is not { } asset) return "Its latest release has no download I can use.";
+            var asset = await LatestAsync();
+            if (UpToDate(asset)) return null;
             Directory.CreateDirectory(ExcaliburFolders.Downloads);
             archive = Path.Combine(ExcaliburFolders.Downloads, asset.Name);
             using (var answer = await http.GetAsync(asset.Url, HttpCompletionOption.ResponseHeadersRead))

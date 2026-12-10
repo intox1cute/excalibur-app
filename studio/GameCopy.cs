@@ -6,7 +6,7 @@ public static class GameCopy
     const string Exe = "Brawlhalla.exe";
     public const string CopyMarker = "excalibur-copy.txt";
 
-    static readonly string[] Skipped = [EngineKit.Marker, "steam_appid.txt", GameFinder.LauncherAside, CopyMarker];
+    static readonly string[] Skipped = [EngineKit.Marker, "steam_appid.txt", GameFinder.LauncherAside, CopyMarker, "dxgi.ini"];
 
     public static bool IsCopy(string? game) =>
         game != null && !GameFinder.IsSteamInstall(game)
