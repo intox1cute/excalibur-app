@@ -10,7 +10,7 @@ public sealed class GameUpdatePanel : UserControl
 {
     readonly EngineKit engine;
     readonly Func<string?> game;
-    readonly Button prepare, apply, choose, open, publish;
+    readonly Button prepare, apply, choose, open, build, commit, publish;
     readonly TextBlock status = new() { TextWrapping = TextWrapping.Wrap, Foreground = Look.Brush(Look.Dim), MaxWidth = 760 };
     readonly TextBox output = new() { IsReadOnly = true, AcceptsReturn = true, Height = 125, TextWrapping = TextWrapping.Wrap };
     readonly DispatcherTimer readinessTimer;
@@ -27,6 +27,8 @@ public sealed class GameUpdatePanel : UserControl
                 .FirstOrDefault(p => File.Exists(Path.Combine(p, "protocol.json")) && File.Exists(Path.Combine(p, "tables.json")));
         prepare = Look.Secondary("Prepare local update", Look.Refresh, () => _ = Prepare());
         apply = Look.Secondary("Apply game tables locally", Look.Download, () => _ = Apply());
+        build = Look.Secondary("Build client locally", Look.Refresh, () => _ = Build());
+        commit = Look.Secondary("Commit reviewed sources", Look.Tag, () => _ = Commit());
         publish = Look.Secondary("Publish to GitHub", Look.Tag, () => _ = Publish());
         choose = Look.Secondary("Choose engine repository", Look.Folder, () => _ = ChooseRepository());
         open = Look.Secondary("Open report", Look.Logs, () => _ = OpenReport());
@@ -37,10 +39,10 @@ public sealed class GameUpdatePanel : UserControl
             {
                 new TextBlock
                 {
-                    Text = "Prepare a local report from Steam and update game tables on this PC. Review and port changed client/server code, then publish the tested build to GitHub. Players receive Update only after a compatible release is published.",
+                    Text = "Analyze Steam locally, apply server tables, and review client/protocol changes. After porting them, build and test the client locally, commit reviewed sources, then publish the tested kit to GitHub. Players receive Update after a compatible release is published.",
                     TextWrapping = TextWrapping.Wrap, MaxWidth = 760, Foreground = Look.Brush(Look.Dim),
                 },
-                MainWindow.Row(prepare, open), MainWindow.Row(apply, publish), choose, status, output,
+                MainWindow.Row(prepare, open), MainWindow.Row(apply, build), MainWindow.Row(commit, publish), choose, status, output,
             },
         };
         readinessTimer = new DispatcherTimer(TimeSpan.FromSeconds(3), DispatcherPriority.Background, (_, _) => Refresh());
@@ -57,6 +59,8 @@ public sealed class GameUpdatePanel : UserControl
         choose.IsEnabled = !busy;
         apply.IsEnabled = !busy && report != null && !GameUpdatePreparation.TablesAlreadyApplied(report);
         var blocker = !busy && report != null ? GameUpdatePreparation.ReleaseBlocker(report, repository) : null;
+        build.IsEnabled = !busy && report != null && repository != null && blocker == null;
+        commit.IsEnabled = !busy && report != null && repository != null && blocker == null;
         publish.IsEnabled = !busy && report != null && repository != null && blocker == null;
         open.IsEnabled = !busy && report != null;
         if (!busy) status.Text = blocker ?? (report != null ? GameUpdatePreparation.TablesAlreadyApplied(report)
@@ -167,6 +171,37 @@ public sealed class GameUpdatePanel : UserControl
         {
             output.Text += e.Message + Environment.NewLine;
         }
+        catch (GameUpdatePreparation.ToolReportedFailure) { }
+        finally { busy = false; Refresh(); }
+    }
+
+    async Task Build()
+    {
+        if (busy || repository == null) return;
+        busy = true; Refresh();
+        try
+        {
+            await GameUpdatePreparation.BuildClientAsync(repository, engine.Python ?? Project.Find().Python,
+                new Progress<string>(line => { status.Text = line; output.Text += line + Environment.NewLine; }));
+            output.Text += "Local client kit built. Test launching the updated game before publishing." + Environment.NewLine;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        { output.Text += e.Message + Environment.NewLine; }
+        catch (GameUpdatePreparation.ToolReportedFailure) { }
+        finally { busy = false; Refresh(); }
+    }
+
+    async Task Commit()
+    {
+        if (busy || report == null || repository == null) return;
+        busy = true; Refresh();
+        try
+        {
+            await GameUpdatePreparation.CommitReviewedAsync(report, repository, engine.Python ?? Project.Find().Python,
+                new Progress<string>(line => { status.Text = line; output.Text += line + Environment.NewLine; }));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        { output.Text += e.Message + Environment.NewLine; }
         catch (GameUpdatePreparation.ToolReportedFailure) { }
         finally { busy = false; Refresh(); }
     }

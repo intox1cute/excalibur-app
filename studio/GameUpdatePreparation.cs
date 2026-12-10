@@ -107,6 +107,12 @@ public static class GameUpdatePreparation
     public static Task PublishAsync(string report, string repository, string python, IProgress<string> progress) =>
         RunToolAsync(repository, python, "publish_update.py", ["--report", report], progress);
 
+    public static Task BuildClientAsync(string repository, string python, IProgress<string> progress) =>
+        RunToolAsync(repository, python, "player_kit.py", ["build"], progress);
+
+    public static Task CommitReviewedAsync(string report, string repository, string python, IProgress<string> progress) =>
+        RunToolAsync(repository, python, "publish_update.py", ["--report", report, "--commit-reviewed"], progress);
+
     static async Task RunToolAsync(string repository, string python, string tool, string[] args, IProgress<string> progress)
     {
         var info = new ProcessStartInfo(python)
