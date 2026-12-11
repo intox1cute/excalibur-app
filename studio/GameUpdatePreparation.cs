@@ -147,6 +147,17 @@ public static class GameUpdatePreparation
         IProgress<string> progress)
     {
         var target = Path.Combine(report, "Preview", "Game");
+        var built = Path.Combine(report, "client-built.json");
+        var installed = Path.Combine(target, "excalibur-preview-check.json");
+        if (File.Exists(built) && File.Exists(installed))
+        {
+            var candidate = JsonNode.Parse(await File.ReadAllTextAsync(built));
+            if (candidate?["release"]?.GetValue<string>() is { Length: > 0 } release &&
+                JsonNode.DeepEquals(candidate, JsonNode.Parse(await File.ReadAllTextAsync(installed))) &&
+                EngineKit.Installed(target) == release && GameFiles.SameCore(steam, target) == true &&
+                EngineKit.InstalledGameMatches(target, false))
+                return target;
+        }
         progress.Report(Localization.Text("Copying Steam files for the online test..."));
         await GameCopy.MakeAsync(steam, target, _ => { }, CancellationToken.None);
         await RunToolAsync(repository, python, "publish_update.py", ["--report", report, "--install-preview"], progress);
