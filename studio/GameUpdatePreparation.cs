@@ -33,6 +33,28 @@ public static class GameUpdatePreparation
     public static bool ValidRepository(string? folder) =>
         folder != null && File.Exists(Path.Combine(folder, "tools", "prepare_update.py"));
 
+    public static string? ResumeReport(string? report = null)
+    {
+        if (!Directory.Exists(Reports)) return report;
+        var reports = Directory.EnumerateDirectories(Reports).OrderDescending()
+            .Where(p => File.Exists(Path.Combine(p, "protocol.json")) && File.Exists(Path.Combine(p, "tables.json")))
+            .ToArray();
+        report ??= reports.FirstOrDefault();
+        if (report == null || File.Exists(Path.Combine(report, "client-import.json"))) return report;
+        var target = (string?)JsonNode.Parse(File.ReadAllText(Path.Combine(report, "protocol.json")))?["steam_sha256"];
+        foreach (var candidate in reports)
+        {
+            var receipt = Path.Combine(candidate, "client-import.json");
+            if (target != null && File.Exists(receipt) &&
+                (string?)JsonNode.Parse(File.ReadAllText(receipt))?["steam_sha256"] == target &&
+                File.Exists(Path.Combine(candidate, "snapshot", "steam.swf")) &&
+                File.Exists(Path.Combine(candidate, "tables.json")) &&
+                Hash(Path.Combine(candidate, "tables.json")) == Hash(Path.Combine(report, "tables.json")))
+                return candidate;
+        }
+        return report;
+    }
+
     public static string? ReleaseBlocker(string? report, string? repository)
     {
         if (report == null || repository == null) return Localization.Text("Prepare a local report first.");

@@ -24,9 +24,7 @@ public sealed class GameUpdatePanel : UserControl
         this.engine = engine;
         this.game = game;
         this.launchPreview = launchPreview;
-        if (Directory.Exists(GameUpdatePreparation.Reports))
-            report = Directory.EnumerateDirectories(GameUpdatePreparation.Reports).OrderDescending()
-                .FirstOrDefault(p => File.Exists(Path.Combine(p, "protocol.json")) && File.Exists(Path.Combine(p, "tables.json")));
+        report = GameUpdatePreparation.ResumeReport();
         prepare = Look.Secondary(Localization.Text("Prepare local update"), Look.Refresh, () => _ = Prepare());
         prepareClient = Look.Secondary(Localization.Text("Prepare Steam client"), Look.Refresh, () => _ = PrepareClient());
         apply = Look.Secondary(Localization.Text("Apply game tables locally"), Look.Download, () => _ = Apply());
@@ -66,7 +64,8 @@ public sealed class GameUpdatePanel : UserControl
         build.IsEnabled = !busy && report != null && repository != null && blocker == null;
         preview.IsEnabled = build.IsEnabled && report != null && File.Exists(Path.Combine(report, "client-built.json"));
         commit.IsEnabled = !busy && report != null && repository != null && blocker == null;
-        publish.IsEnabled = !busy && report != null && repository != null && blocker == null;
+        publish.IsEnabled = build.IsEnabled && report != null &&
+            File.Exists(Path.Combine(report, "Preview", "Game", "excalibur-match-passed.json"));
         open.IsEnabled = !busy && report != null;
         prepareClient.IsEnabled = !busy && report != null && repository != null && blocker != null;
         if (!busy) status.Text = blocker ?? (report != null ? GameUpdatePreparation.TablesAlreadyApplied(report)
@@ -134,7 +133,8 @@ public sealed class GameUpdatePanel : UserControl
         {
             report = await GameUpdatePreparation.PrepareAsync(baseline, steam, repository, engine.Python ?? Project.Find().Python,
                 new Progress<string>(line => { status.Text = line; output.Text += line + Environment.NewLine; }));
-            await ImportClient(steam);
+            report = GameUpdatePreparation.ResumeReport(report);
+            if (GameUpdatePreparation.ReleaseBlocker(report, repository) != null) await ImportClient(steam);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or SwzException or System.ComponentModel.Win32Exception or System.Text.Json.JsonException)
         {
