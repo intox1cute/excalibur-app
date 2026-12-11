@@ -17,7 +17,7 @@ public sealed class InstallProgress : UserControl
     [
         ("check", "Check your game", 2), ("prepare", "Preparing", 8), ("decompile", "Read your game", 50),
         ("convert", "Convert to the new engine", 140), ("assemble", "Put it together", 6),
-        ("build", "Build DirectX 11 and 12", 40), ("install", "Install", 4),
+        ("build", "Build DirectX 11 and 12", 40), ("install", "Installing", 4),
     ];
 
     readonly Settings settings;
@@ -61,11 +61,11 @@ public sealed class InstallProgress : UserControl
         list.Children.Clear();
         if (downloadBytes > 0)
         {
-            steps.Add(("download", Localization.Text("Download")));
-            steps.Add(("unpack", Localization.Text("Unpack")));
+            steps.Add(("download", "Downloading"));
+            steps.Add(("unpack", "Unpack"));
             downloadSeconds = downloadBytes / 8e6;
         }
-        steps.AddRange(DriverSteps.Select(s => (s.Key, Localization.Text(s.Name))));
+        steps.AddRange(DriverSteps.Select(s => (s.Key, s.Name)));
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto,*,Auto"), RowSpacing = 5 };
         var half = (steps.Count + 1) / 2;
         for (var i = 0; i < steps.Count; i++)
@@ -74,7 +74,7 @@ public sealed class InstallProgress : UserControl
             var icon = new PathIcon { Data = Geometry.Parse(Look.Stop), Width = 9, Height = 9, Foreground = Look.Brush(Look.Dim), HorizontalAlignment = HorizontalAlignment.Left };
             var dots = Dots();
             var mark = new Panel { Width = 22, Margin = new Thickness(0, 0, 6, 0), Children = { icon, dots } };
-            var label = new TextBlock { Text = name, FontSize = 12, Foreground = Look.Brush(Look.Dim) };
+            var label = new TextBlock { Text = Localization.Text(name), FontSize = 12, Foreground = Look.Brush(Look.Dim) };
             var time = new TextBlock { FontSize = 12, Foreground = Look.Brush(Look.Dim), Margin = new Thickness(10, 0, 24, 0) };
             var column = i < half ? 0 : 3;
             var row = i < half ? i : i - half;
@@ -171,7 +171,7 @@ public sealed class InstallProgress : UserControl
         fraction = -1;
         current.Restart();
         Mark(key, false);
-        title.Text = steps.FirstOrDefault(s => s.Key == key).Name ?? key;
+        title.Text = Localization.Text(steps.FirstOrDefault(s => s.Key == key).Name ?? key);
         Update();
     }
 

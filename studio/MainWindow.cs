@@ -130,7 +130,7 @@ public sealed class MainWindow : Window
 
         Grid.SetColumn(page, 1);
         page.Margin = new Thickness(26, 0, 26, 24);
-        var selector = Localization.Selector(this, () => !working && !startingGame);
+        var selector = Localization.Selector(this);
         selector.Margin = new Thickness(0, 10, 26, 0);
         Grid.SetColumn(selector, 1);
         Grid.SetRow(page, 1);
@@ -190,7 +190,11 @@ public sealed class MainWindow : Window
         {
             Localization.Refresh(shell);
             Localization.Refresh(signInContent);
-            if (Content == shell) { Show(current); Refresh(); }
+            if (Content == shell && !working && !startingGame)
+            {
+                Show(current);
+                Refresh();
+            }
         };
         bool busy = false;
         bool? wasAdmin = null;
@@ -974,7 +978,7 @@ public sealed class MainWindow : Window
         {
             title.Text = failure == "Stopped." ? Localization.Text("Stopped") : Localization.Text("Didn't finish");
             detail.Text = Localization.Text(failure);
-            if (failure != "Stopped.") Notify(isOfficial ? Localization.Text("Official didn't install") : Localization.Text("Excalibur didn't install"), failure, NotificationType.Error);
+            if (failure != "Stopped.") Notify(isOfficial ? Localization.Text("Official didn't install") : Localization.Text("Excalibur didn't install"), Localization.Text(failure), NotificationType.Error);
         }
     }
 
