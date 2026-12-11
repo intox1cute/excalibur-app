@@ -112,12 +112,7 @@ public sealed class MainWindow : Window
             Look.Card(Localization.Text("Recent runs"), Look.Pulse, runsValue, runsSub, Look.Link(Localization.Text("View logs"), Look.Logs, () => Show("logs"))));
         gameSettings = new GameSettingsPanel(new GameSettings(state),
             new SettingsActions(() => ToggleGameSettings(false), () => _ = Install(fresh: true), MoveEngine, () => working,
-                async () =>
-                {
-                    var why = await SwitchPlace();
-                    if (why != null) Notify(Localization.Text("Didn't switch"), why, NotificationType.Warning);
-                    return why;
-                },
+                null,
                 () => _ = CleanRebuild(), () => official ? latestOfficial != null : latest != null,
                 original => _ = SwapLauncher(original), () => Show("logs"), DeleteSeparateNow,
                 () => access.Owner, SelectManagedRegion)) { IsVisible = false };
@@ -666,6 +661,12 @@ public sealed class MainWindow : Window
             Status(Localization.Text("Brawlhalla not found"), Localization.Text("Install it from Steam, or show where it is."), Localization.Text("Locate"), Look.Folder, () => _ = Locate());
             main.IsEnabled = true;
         }
+        else if (GameFinder.IsSteamInstall(game))
+        {
+            Status(Localization.Text("Separate install"), Localization.Text("Excalibur runs from its own copy of the game, started from this app. Steam's folder isn't touched."),
+                installed == null ? Localization.Text("Install") : Localization.Text("Update"), Look.Download, () => _ = Install());
+            main.IsEnabled = have != null && supported && !running;
+        }
         else if (copy && !steam.Checked)
         {
             Status(Localization.Text("Checking Brawlhalla version"), Localization.Text("Checking this copy against Steam. Keep Brawlhalla installed in Steam so its version can be verified."),
@@ -897,14 +898,25 @@ public sealed class MainWindow : Window
             project.Settings.Save();
         }
         var updating = isOfficial ? EngineKit.OfficialInstalled(game) != null : EngineKit.Installed(game) != null;
-        if (InstallPlace.NeedsAsking(project.Settings, game, updating || EngineKit.EngineInstalled(game)))
+        if (GameFinder.IsSteamInstall(game))
         {
-            if (await AskInstallPlace() is not { } place) return;
-            project.Settings.InstallPlace = place;
-            project.Settings.Save();
-            if (place == InstallPlace.Own && !await CopyGame(game, ExcaliburFolders.Game, game)) return;
-            if (game == null) return;
+            var steam = game;
+            if (EngineKit.EngineInstalled(steam) && !EngineKit.Original(steam))
+            {
+                working = true;
+                try { await engine.SwapLauncherAsync(steam, true, log.Append); }
+                catch (Exception e) when (e is InvalidOperationException or IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+                {
+                    Notify(Localization.Text("Couldn't restore Steam's launcher"), e.Message, NotificationType.Error);
+                    return;
+                }
+                finally { working = false; Refresh(); }
+            }
+            if (!await CopyGame(steam, ExcaliburFolders.Game, steam)) return;
+            if (game == null || GameFinder.IsSteamInstall(game)) return;
         }
+        project.Settings.InstallPlace = InstallPlace.Own;
+        project.Settings.Save();
         working = true;
         cancel = new CancellationTokenSource();
         log.Clear();
@@ -1198,6 +1210,7 @@ public sealed class MainWindow : Window
     async Task PlayExcalibur()
     {
         if (startingGame || working || game is not { } target || GameFinder.GameRunning()) return;
+        if (GameFinder.IsSteamInstall(target)) { await Install(); return; }
         startingGame = true;
         main.IsEnabled = false;
         try { await LaunchExcalibur(target); }
@@ -1322,56 +1335,4 @@ public sealed class MainWindow : Window
         return true;
     }
 
-    async Task<string?> AskInstallPlace()
-    {
-        string? chosen = null;
-        var dialog = InstallPlaceDialog.Make(place => chosen = place);
-        await dialog.ShowDialog(this);
-        return chosen;
-    }
-
-    async Task<string?> SwitchPlace()
-    {
-        if (game == null || working) return Localization.Text("Wait for the app to finish what it's doing.");
-        if (GameFinder.GameRunning()) return Localization.Text("Close Brawlhalla first.");
-        if (GameFinder.SteamInstall() is not { } steam) return Localization.Text("Steam's Brawlhalla wasn't found.");
-        var from = game;
-        var to = InstallPlace.Of(game) == InstallPlace.Steam ? InstallPlace.Own : InstallPlace.Steam;
-        var installed = EngineKit.EngineInstalled(game);
-        if (installed && !engine.PlacesEngine) return Localization.Text("Switching needs a newer Excalibur release. Update first, then try again.");
-        if (installed)
-        {
-            working = true;
-            try { await engine.RemoveAsync(game, log.Append); }
-            catch (Exception e) when (e is InvalidOperationException or IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
-            {
-                log.Append(e.Message);
-                return e.Message;
-            }
-            finally
-            {
-                working = false;
-                Refresh();
-            }
-        }
-        project.Settings.InstallPlace = to;
-        project.Settings.Save();
-        FolderMigration.Log(Localization.Format($"switching the install from {game} to {(to == InstallPlace.Own ? ExcaliburFolders.Game : steam)}"));
-        if (to == InstallPlace.Own)
-        {
-            if (!await CopyGame(steam, ExcaliburFolders.Game, game)) return Localization.Text("The copy didn't finish. See Logs for why. Excalibur was taken out of Steam's folder, and Install puts it back.");
-        }
-        else UseFolder(steam);
-        if (installed) await Install();
-        if (to == InstallPlace.Steam && GameCopy.IsCopy(from) && GameCopy.CantDelete(from) == null)
-        {
-            try { await GameCopy.DeleteAsync(from); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                log.Append(e.Message);
-                Notify(Localization.Text("Old game copy"), Localization.Text("Excalibur runs from Steam now. Its old copy couldn't be deleted, so delete it under Folders in the gear menu."), NotificationType.Warning);
-            }
-        }
-        return null;
-    }
 }
