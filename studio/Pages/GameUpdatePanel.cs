@@ -130,8 +130,7 @@ public sealed class GameUpdatePanel : UserControl
         {
             report = await GameUpdatePreparation.PrepareAsync(baseline, steam, repository, engine.Python ?? Project.Find().Python,
                 new Progress<string>(line => { status.Text = line; output.Text += line + Environment.NewLine; }));
-            if (GameUpdatePreparation.ReleaseBlocker(report, repository) != null)
-                await ImportClient(steam);
+            await ImportClient(steam);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or SwzException or System.ComponentModel.Win32Exception or System.Text.Json.JsonException)
         {
@@ -195,13 +194,13 @@ public sealed class GameUpdatePanel : UserControl
 
     async Task Build()
     {
-        if (busy || repository == null) return;
+        if (busy || report == null || repository == null) return;
         busy = true; Refresh();
         try
         {
-            await GameUpdatePreparation.BuildClientAsync(repository, engine.Python ?? Project.Find().Python,
+            await GameUpdatePreparation.BuildClientAsync(report, repository, engine.Python ?? Project.Find().Python,
                 new Progress<string>(line => { status.Text = line; output.Text += line + Environment.NewLine; }));
-            output.Text += Localization.Text("Local client kit built. Test launching the updated game before publishing.") + Environment.NewLine;
+            output.Text += Localization.Text("The local client reached the main menu. Test online play before publishing.") + Environment.NewLine;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
         { output.Text += e.Message + Environment.NewLine; }

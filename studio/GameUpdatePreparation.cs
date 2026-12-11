@@ -43,7 +43,10 @@ public static class GameUpdatePreparation
             var version = Regex.Match(versionFile, "(?m)^VERSION\\s*=\\s*\"([^\"]+)\"").Groups[1].Value;
             if (expected == null || version.Length == 0) return Localization.Text("The report or build version cannot be read.");
             var swf = Path.Combine(repository, "versions", version, "BrawlhallaAir.swf");
-            if (!File.Exists(swf) || Hash(swf) != expected)
+            var prepared = Path.Combine(report, "client-import.json");
+            if (!File.Exists(prepared) ||
+                (string?)JsonNode.Parse(File.ReadAllText(prepared))?["target"] != version ||
+                !File.Exists(swf) || Hash(swf) != expected)
                 return Localization.Format($"The client still targets {version}. Prepare the client for the Steam build before building or publishing.");
             return null;
         }
@@ -115,8 +118,8 @@ public static class GameUpdatePreparation
             ["--report", report, "--steam", steam, "--kit", EngineKit.Downloaded], progress);
     }
 
-    public static Task BuildClientAsync(string repository, string python, IProgress<string> progress) =>
-        RunReleaseToolAsync(repository, python, "player_kit.py", ["build"], progress);
+    public static Task BuildClientAsync(string report, string repository, string python, IProgress<string> progress) =>
+        RunReleaseToolAsync(repository, python, "publish_update.py", ["--report", report, "--build-client"], progress);
 
     public static Task CommitReviewedAsync(string report, string repository, string python, IProgress<string> progress) =>
         RunToolAsync(repository, python, "publish_update.py", ["--report", report, "--commit-reviewed"], progress);
@@ -143,10 +146,21 @@ public static class GameUpdatePreparation
         using var process = Process.Start(info) ?? throw new InvalidOperationException("Could not start game update analysis.");
         async Task Read(TextReader reader)
         {
-            while (await reader.ReadLineAsync() is { } line) progress.Report(line);
+            while (await reader.ReadLineAsync() is { } line) progress.Report(LocalizeToolOutput(line));
         }
         await Task.WhenAll(Read(process.StandardOutput), Read(process.StandardError), process.WaitForExitAsync());
         if (process.ExitCode != 0) throw new ToolReportedFailure();
+    }
+
+    static string LocalizeToolOutput(string line)
+    {
+        foreach (var prefix in new[] { "Release preparation stopped: ", "Client preparation failed: " })
+            if (line.StartsWith(prefix, StringComparison.Ordinal))
+                return Localization.Text(prefix) + LocalizeToolOutput(line[prefix.Length..]);
+        var match = Regex.Match(line, @"^The client still targets ([0-9.]+)\. Prepare the client for the Steam build before building or publishing\.$");
+        if (match.Success)
+            return Localization.Format($"The client still targets {match.Groups[1].Value}. Prepare the client for the Steam build before building or publishing.");
+        return Localization.Text(line);
     }
 
     static void ExtractTables(string snapshot, string report, IProgress<string> progress)

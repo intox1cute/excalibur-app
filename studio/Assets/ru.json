@@ -1,4 +1,7 @@
 {
+  "Release preparation stopped: ": "Подготовка релиза остановлена. ",
+  "Client preparation failed: ": "Не удалось подготовить клиент. ",
+  "The local client reached the main menu. Test online play before publishing.": "Клиент запустился до главного меню. Перед публикацией проверьте игру по сети.",
   "Couldn't read the server address from the current Excalibur release.": "Не удалось получить адрес сервера из текущего релиза Excalibur.",
   "The client still targets {0}. Prepare the client for the Steam build before building or publishing.": "Клиент пока настроен на версию {0}. Подготовьте клиент для новой сборки Steam.",
   "Prepare Steam client": "Подготовить клиент Steam",
@@ -208,7 +211,7 @@
   "Bug report #{0}": "Сообщение об ошибках #{0}",
   "Bug reports": "Баг сообщает",
   "Build DirectX 11 and 12": "Сборка версий для DirectX 11 и 12",
-  "Build client locally": "Собрать клиент",
+  "Build client locally": "Собрать и проверить запуск",
   "Building": "Сборка",
   "Builds Excalibur again from the downloaded release. Saves and settings are kept.": "Пересобирает Excalibur из скачанного пакета. Сохранения и настройки сохраняются.",
   "Camera": "Камера",
