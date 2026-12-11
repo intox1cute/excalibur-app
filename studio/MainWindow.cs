@@ -887,6 +887,14 @@ public sealed class MainWindow : Window
     async Task Install(bool fresh = false)
     {
         if (game == null || working) return;
+        if (!official && latest?.MinimumApp is { } minimum &&
+            string.CompareOrdinal(Releases.AppVersion, minimum) < 0)
+        {
+            await CheckApp();
+            Notify(Localization.Text("Launcher update required"),
+                Localization.Text("Update the Excalibur launcher before installing or updating the game."), NotificationType.Warning);
+            return;
+        }
         if (GameFinder.GameRunning()) { detail.Text = Localization.Text("Close Brawlhalla first."); return; }
         var isOfficial = official;
         if (isOfficial && latestOfficial == null) return;
@@ -965,7 +973,7 @@ public sealed class MainWindow : Window
         else if (failure != null)
         {
             title.Text = failure == "Stopped." ? Localization.Text("Stopped") : Localization.Text("Didn't finish");
-            detail.Text = failure;
+            detail.Text = Localization.Text(failure);
             if (failure != "Stopped.") Notify(isOfficial ? Localization.Text("Official didn't install") : Localization.Text("Excalibur didn't install"), failure, NotificationType.Error);
         }
     }

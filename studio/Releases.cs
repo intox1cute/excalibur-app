@@ -9,7 +9,8 @@ public sealed record Asset(string Name, string Url, long Size, string Sha256);
 
 public sealed record Release(string Name, string Game, string Server, Asset Kit, Asset? ServerPackage, Asset? App,
                              string? SwfSha256 = null, string? GameFiles = null, string? PortCommit = null,
-                             IReadOnlyDictionary<string, string>? GameFileList = null);
+                             IReadOnlyDictionary<string, string>? GameFileList = null,
+                             string? MinimumApp = null);
 
 public sealed record OfficialRelease(string Name, Asset Package, string? GameFiles, string? PortCommit,
                                      IReadOnlyDictionary<string, string>? GameFileList = null);
@@ -223,7 +224,7 @@ public static class Releases
             return kit == null ? null
                 : new Release((string)m["release"]!, (string)m["game"]!, (string)m["server"]!, kit, Read(m["server_package"], urls),
                     Read(m["app"], urls), (string?)m["swf_sha256"], (string?)m["game_files"], (string?)m["port_commit"],
-                    FileList(m["game_file_list"]));
+                    FileList(m["game_file_list"]), (string?)m["minimum_app"]);
         }
         catch (Exception e) when (e is NullReferenceException or InvalidOperationException or FormatException) { return null; }
     }

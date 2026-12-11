@@ -15,9 +15,9 @@ public sealed class InstallProgress : UserControl
 {
     public static readonly (string Key, string Name, double Seconds)[] DriverSteps =
     [
-        ("check", Localization.Text("Check your game"), 2), ("prepare", "Prepare", 8), ("decompile", Localization.Text("Read your game"), 50),
-        ("convert", Localization.Text("Convert to the new engine"), 140), ("assemble", Localization.Text("Put it together"), 6),
-        ("build", Localization.Text("Build DirectX 11 and 12"), 40), ("install", Localization.Text("Install"), 4),
+        ("check", "Check your game", 2), ("prepare", "Preparing", 8), ("decompile", "Read your game", 50),
+        ("convert", "Convert to the new engine", 140), ("assemble", "Put it together", 6),
+        ("build", "Build DirectX 11 and 12", 40), ("install", "Install", 4),
     ];
 
     readonly Settings settings;
@@ -62,10 +62,10 @@ public sealed class InstallProgress : UserControl
         if (downloadBytes > 0)
         {
             steps.Add(("download", Localization.Text("Download")));
-            steps.Add(("unpack", "Unpack"));
+            steps.Add(("unpack", Localization.Text("Unpack")));
             downloadSeconds = downloadBytes / 8e6;
         }
-        steps.AddRange(DriverSteps.Select(s => (s.Key, s.Name)));
+        steps.AddRange(DriverSteps.Select(s => (s.Key, Localization.Text(s.Name))));
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto,*,Auto"), RowSpacing = 5 };
         var half = (steps.Count + 1) / 2;
         for (var i = 0; i < steps.Count; i++)
@@ -142,21 +142,21 @@ public sealed class InstallProgress : UserControl
 
     static string? Summary(string text)
     {
-        if (text.StartsWith("building ") || text.StartsWith("built ")) return char.ToUpper(text[0]) + text[1..];
+        if (text.StartsWith("building ")) return Localization.Text("Building");
         if (text.Contains("already built for this release")) return Localization.Text("Nothing changed since the last build, so reusing it");
         if (text.Contains("FFDec output is current")) return Localization.Text("Your game hasn't changed, so reusing the last read");
         if (text.Contains("renamed")) return Localization.Text("Naming the game's code");
         if (text.Contains("aliases")) return Localization.Text("Applying Excalibur's names");
         if (text.Contains("splices")) return Localization.Text("Fixing code the decompiler missed");
         if (text.Contains("staged") && text.Contains("files for")) return Localization.Text("Preparing the converter");
-        if (text.StartsWith("Excalibur tree at")) return "Adding Excalibur to the game's code";
+        if (text.StartsWith("Excalibur tree at")) return Localization.Text("Adding Excalibur to the game's code");
         if (text.Contains("conversion tables from the cache")) return Localization.Text("Using the shipped conversion tables");
         if (text.Contains("conversion cache hit")) return Localization.Text("Nothing changed since the last build, so reusing it");
-        if (text.Contains("files converted")) return text.Replace("files converted", "files converted to Haxe");
-        if (text.StartsWith("native fixes in")) return "Applied the engine's fixes to " + text.Split(':')[1].Trim().Split(',')[0];
-        if (text.StartsWith("exported ")) return "Converted code ready";
-        if (text.StartsWith("installed the new engine")) return "Excalibur's launcher put in place of Brawlhalla.exe";
-        if (text.StartsWith("server ")) return "Server set: " + text[7..];
+        if (text.Contains("files converted")) return Localization.Text("Converting");
+        if (text.StartsWith("native fixes in")) return Localization.Text("Applying engine fixes");
+        if (text.StartsWith("exported ")) return Localization.Text("Converted code ready");
+        if (text.StartsWith("installed the new engine")) return Localization.Text("Installing");
+        if (text.StartsWith("server ")) return Localization.Format($"Server set to {text[7..]}");
         return null;
     }
 

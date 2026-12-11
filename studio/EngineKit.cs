@@ -434,6 +434,7 @@ public sealed class EngineKit(Project project)
         };
         foreach (var a in new[] { "-I", "-u", Path.Combine(kit, "player_engine.py") }.Concat(args)) info.ArgumentList.Add(a);
         info.Environment["PYTHONIOENCODING"] = "utf-8";
+        info.Environment["EXCALIBUR_APP_VERSION"] = Releases.AppVersion ?? "";
         if (fresh) info.Environment["EXCALIBUR_FRESH"] = "1";
         lastFailure = null;
         using var p = Process.Start(info) ?? throw new InvalidOperationException("Couldn't start Excalibur's builder.");
@@ -497,15 +498,15 @@ public static class Steps
 {
     static readonly Dictionary<string, string> Short = new()
     {
-        ["checking"] = Localization.Text("Checking your game"), ["preparing"] = "Preparing", ["reading"] = Localization.Text("Reading your game"),
-        ["turning"] = "Converting", ["putting"] = Localization.Text("Putting it together"), ["building"] = "Building", ["installing"] = "Installing",
+        ["checking"] = "Checking your game", ["preparing"] = "Preparing", ["reading"] = "Reading your game",
+        ["turning"] = "Converting", ["putting"] = "Putting it together", ["building"] = "Building", ["installing"] = "Installing",
     };
 
     public static (int N, int Total, string Text)? TryParse(string line)
     {
         var m = System.Text.RegularExpressions.Regex.Match(line, @"^step (\d+)/(\d+): (\w+)");
         if (!m.Success) return null;
-        var text = Short.GetValueOrDefault(m.Groups[3].Value, m.Groups[3].Value);
+        var text = Localization.Text(Short.GetValueOrDefault(m.Groups[3].Value, m.Groups[3].Value));
         return (int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value), text);
     }
 
