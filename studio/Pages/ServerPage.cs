@@ -30,7 +30,7 @@ public sealed class ServerPage : UserControl
     string? forceNote;
     bool busy;
 
-    public ServerPage(EngineKit engine, Func<string?> game, Func<Release?> release)
+    public ServerPage(EngineKit engine, Func<string?> game, Func<Release?> release, Func<string, Task> launchPreview)
     {
         this.engine = engine;
         this.game = game;
@@ -40,7 +40,7 @@ public sealed class ServerPage : UserControl
         {
             Spacing = 16, MaxWidth = 1100, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 12),
             Children = { new TextBlock { Text = Localization.Text("Server"), FontSize = 30, FontWeight = FontWeight.Bold, Foreground = Look.Brush(Look.Text) }, card,
-                new Expander { Header = Localization.Text("Game updates (developer)"), Content = new GameUpdatePanel(engine, game) }, sectionBar },
+                new Expander { Header = Localization.Text("Game updates (developer)"), Content = new GameUpdatePanel(engine, game, launchPreview) }, sectionBar },
         };
         DockPanel.SetDock(top, Dock.Top);
         Content = new DockPanel { Children = { top, body } };

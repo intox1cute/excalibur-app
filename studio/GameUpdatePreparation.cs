@@ -121,6 +121,16 @@ public static class GameUpdatePreparation
     public static Task BuildClientAsync(string report, string repository, string python, IProgress<string> progress) =>
         RunReleaseToolAsync(repository, python, "publish_update.py", ["--report", report, "--build-client"], progress);
 
+    public static async Task<string> InstallPreviewAsync(string report, string steam, string repository, string python,
+        IProgress<string> progress)
+    {
+        var target = Path.Combine(report, "Preview", "Game");
+        progress.Report(Localization.Text("Copying Steam files for the online test..."));
+        await GameCopy.MakeAsync(steam, target, _ => { }, CancellationToken.None);
+        await RunToolAsync(repository, python, "publish_update.py", ["--report", report, "--install-preview"], progress);
+        return target;
+    }
+
     public static Task CommitReviewedAsync(string report, string repository, string python, IProgress<string> progress) =>
         RunToolAsync(repository, python, "publish_update.py", ["--report", report, "--commit-reviewed"], progress);
 
@@ -142,6 +152,7 @@ public static class GameUpdatePreparation
         foreach (var arg in new[] { "-u", Path.Combine(repository, "tools", tool) }.Concat(args))
             info.ArgumentList.Add(arg);
         info.Environment["PYTHONUTF8"] = "1";
+        if (Releases.AppVersion is { } appVersion) info.Environment["EXCALIBUR_APP_VERSION"] = appVersion;
         if (releaseServer != null) info.Environment["EXCALIBUR_SERVER"] = releaseServer;
         using var process = Process.Start(info) ?? throw new InvalidOperationException("Could not start game update analysis.");
         async Task Read(TextReader reader)

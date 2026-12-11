@@ -10,7 +10,8 @@ public sealed class GameUpdatePanel : UserControl
 {
     readonly EngineKit engine;
     readonly Func<string?> game;
-    readonly Button prepare, prepareClient, apply, choose, open, build, commit, publish;
+    readonly Func<string, Task> launchPreview;
+    readonly Button prepare, prepareClient, apply, choose, open, build, preview, commit, publish;
     readonly TextBlock status = new() { TextWrapping = TextWrapping.Wrap, Foreground = Look.Brush(Look.Dim), MaxWidth = 760 };
     readonly TextBox output = new() { IsReadOnly = true, AcceptsReturn = true, Height = 125, TextWrapping = TextWrapping.Wrap };
     readonly DispatcherTimer readinessTimer;
@@ -18,10 +19,11 @@ public sealed class GameUpdatePanel : UserControl
     string? report;
     bool busy;
 
-    public GameUpdatePanel(EngineKit engine, Func<string?> game)
+    public GameUpdatePanel(EngineKit engine, Func<string?> game, Func<string, Task> launchPreview)
     {
         this.engine = engine;
         this.game = game;
+        this.launchPreview = launchPreview;
         if (Directory.Exists(GameUpdatePreparation.Reports))
             report = Directory.EnumerateDirectories(GameUpdatePreparation.Reports).OrderDescending()
                 .FirstOrDefault(p => File.Exists(Path.Combine(p, "protocol.json")) && File.Exists(Path.Combine(p, "tables.json")));
@@ -29,6 +31,7 @@ public sealed class GameUpdatePanel : UserControl
         prepareClient = Look.Secondary(Localization.Text("Prepare Steam client"), Look.Refresh, () => _ = PrepareClient());
         apply = Look.Secondary(Localization.Text("Apply game tables locally"), Look.Download, () => _ = Apply());
         build = Look.Secondary(Localization.Text("Build client locally"), Look.Refresh, () => _ = Build());
+        preview = Look.Secondary(Localization.Text("Test online"), Look.Play, () => _ = Preview());
         commit = Look.Secondary(Localization.Text("Commit reviewed sources"), Look.Tag, () => _ = Commit());
         publish = Look.Secondary(Localization.Text("Publish to GitHub"), Look.Tag, () => _ = Publish());
         choose = Look.Secondary(Localization.Text("Choose engine repository"), Look.Folder, () => _ = ChooseRepository());
@@ -40,10 +43,10 @@ public sealed class GameUpdatePanel : UserControl
             {
                 new TextBlock
                 {
-                    Text = Localization.Text("Prepare the Steam update, review the protocol report, then build and test the client. Commit the reviewed changes and publish to GitHub to make Update available to players."),
+                    Text = Localization.Text("Prepare the Steam update and review the protocol report. Commit the changes, build the client, and test it online before publishing to GitHub."),
                     TextWrapping = TextWrapping.Wrap, MaxWidth = 760, Foreground = Look.Brush(Look.Dim),
                 },
-                MainWindow.Row(prepare, open), MainWindow.Row(prepareClient, build), MainWindow.Row(apply, commit, publish), choose, status, output,
+                MainWindow.Row(prepare, open), MainWindow.Row(prepareClient, build, preview), MainWindow.Row(apply, commit, publish), choose, status, output,
             },
         };
         readinessTimer = new DispatcherTimer(TimeSpan.FromSeconds(3), DispatcherPriority.Background, (_, _) => Refresh());
@@ -61,6 +64,7 @@ public sealed class GameUpdatePanel : UserControl
         apply.IsEnabled = !busy && report != null && !GameUpdatePreparation.TablesAlreadyApplied(report);
         var blocker = !busy && report != null ? GameUpdatePreparation.ReleaseBlocker(report, repository) : null;
         build.IsEnabled = !busy && report != null && repository != null && blocker == null;
+        preview.IsEnabled = build.IsEnabled && report != null && File.Exists(Path.Combine(report, "client-built.json"));
         commit.IsEnabled = !busy && report != null && repository != null && blocker == null;
         publish.IsEnabled = !busy && report != null && repository != null && blocker == null;
         open.IsEnabled = !busy && report != null;
@@ -203,6 +207,23 @@ public sealed class GameUpdatePanel : UserControl
             output.Text += Localization.Text("The local client reached the main menu. Test online play before publishing.") + Environment.NewLine;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        { output.Text += e.Message + Environment.NewLine; }
+        catch (GameUpdatePreparation.ToolReportedFailure) { }
+        finally { busy = false; Refresh(); }
+    }
+
+    async Task Preview()
+    {
+        if (busy || report == null || repository == null || GameFinder.GameRunning() || GameFinder.SteamInstall() is not { } steam) return;
+        busy = true; Refresh();
+        try
+        {
+            var target = await GameUpdatePreparation.InstallPreviewAsync(report, steam, repository, engine.Python ?? Project.Find().Python,
+                new Progress<string>(line => { status.Text = line; output.Text += line + Environment.NewLine; }));
+            await launchPreview(target);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException
+            or System.ComponentModel.Win32Exception)
         { output.Text += e.Message + Environment.NewLine; }
         catch (GameUpdatePreparation.ToolReportedFailure) { }
         finally { busy = false; Refresh(); }

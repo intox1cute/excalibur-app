@@ -1,4 +1,8 @@
 {
+  "Test online": "Проверить онлайн",
+  "Prepare the Steam update and review the protocol report. Commit the changes, build the client, and test it online before publishing to GitHub.": "Подготовьте обновление Steam и проверьте отчёт. Сохраните изменения в Git, соберите клиент и проверьте его по сети перед публикацией на GitHub.",
+  "Copying Steam files for the online test...": "Копируем файлы Steam для проверки по сети…",
+  "Close the game and verify the prepared client before testing online.": "Закройте игру и проверьте запуск подготовленного клиента перед проверкой по сети.",
   "Release preparation stopped: ": "Подготовка релиза остановлена. ",
   "Client preparation failed: ": "Не удалось подготовить клиент. ",
   "The local client reached the main menu. Test online play before publishing.": "Клиент запустился до главного меню. Перед публикацией проверьте игру по сети.",

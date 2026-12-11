@@ -122,7 +122,7 @@ public sealed class MainWindow : Window
             .Add("replays", Localization.Text("Replays"), Look.Play, () => new ReplaysPage(new ReplayLibrary(state), state))
             .Add("mods", Localization.Text("Mods"), Look.Wrench, () => new ModsPage(new ModLibrary(state), state))
             .Add("online", Localization.Text("Online"), Look.Pulse, () => onlinePage ??= MakeOnline())
-            .Add("server", Localization.Text("Server"), Look.Server, () => new ServerPage(engine, () => game, () => latest))
+            .Add("server", Localization.Text("Server"), Look.Server, () => new ServerPage(engine, () => game, () => latest, LaunchPreview))
             .Add("logs", Localization.Text("Logs"), Look.Logs, () => new LogsPage(game, log))
             .Add("settings", Localization.Text("Settings"), Look.Tune, () => new SettingsPage(SettingsModel()));
         pages.Add("players", Localization.Text("Players"), Look.Pulse, access.Players);
@@ -1233,12 +1233,20 @@ public sealed class MainWindow : Window
         }
     }
 
-    async Task LaunchExcalibur(string target)
+    Task LaunchPreview(string target)
+    {
+        if (!access.Owner || GameFinder.GameRunning() || !EngineKit.InstalledGameMatches(target, false))
+            throw new InvalidOperationException(Localization.Text("Close the game and verify the prepared client before testing online."));
+        var preview = new AppState(project) { Game = target };
+        return LaunchExcalibur(target, preview);
+    }
+
+    async Task LaunchExcalibur(string target, AppState? preview = null)
     {
         if (GameCopy.IsCopy(target))
         {
             var steam = await Task.Run(() => GameCopy.SteamState(target, GameFinder.SteamInstall(), _ => false));
-            if (game != target || !steam.Checked || steam.Changed)
+            if ((preview ?? state).Game != target || !steam.Checked || steam.Changed)
             {
                 steamCheck = default;
                 Refresh();
@@ -1246,7 +1254,7 @@ public sealed class MainWindow : Window
             }
         }
         if (!EngineKit.InstalledGameMatches(target, false)) { Refresh(); return; }
-        var settings = new GameSettings(state);
+        var settings = new GameSettings(preview ?? state);
         try
         {
             var requested = settings.NextManagedRegion();
