@@ -44,7 +44,7 @@ public static class GameUpdatePreparation
             if (expected == null || version.Length == 0) return Localization.Text("The report or build version cannot be read.");
             var swf = Path.Combine(repository, "versions", version, "BrawlhallaAir.swf");
             if (!File.Exists(swf) || Hash(swf) != expected)
-                return Localization.Format($"Publishing is locked: the client build still targets {version}. Port and test the new Steam client first.");
+                return Localization.Format($"The client still targets {version}. Prepare the client for the Steam build before building or publishing.");
             return null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
@@ -105,15 +105,31 @@ public static class GameUpdatePreparation
     }
 
     public static Task PublishAsync(string report, string repository, string python, IProgress<string> progress) =>
-        RunToolAsync(repository, python, "publish_update.py", ["--report", report], progress);
+        RunReleaseToolAsync(repository, python, "publish_update.py", ["--report", report], progress);
+
+    public static Task PrepareClientAsync(string report, string steam, string repository, string python, IProgress<string> progress)
+    {
+        if (!File.Exists(Path.Combine(repository, "tools", "import_steam_update.py")))
+            throw new InvalidOperationException(Localization.Text("Update the engine repository to enable client preparation."));
+        return RunToolAsync(repository, python, "import_steam_update.py",
+            ["--report", report, "--steam", steam, "--kit", EngineKit.Downloaded], progress);
+    }
 
     public static Task BuildClientAsync(string repository, string python, IProgress<string> progress) =>
-        RunToolAsync(repository, python, "player_kit.py", ["build"], progress);
+        RunReleaseToolAsync(repository, python, "player_kit.py", ["build"], progress);
 
     public static Task CommitReviewedAsync(string report, string repository, string python, IProgress<string> progress) =>
         RunToolAsync(repository, python, "publish_update.py", ["--report", report, "--commit-reviewed"], progress);
 
-    static async Task RunToolAsync(string repository, string python, string tool, string[] args, IProgress<string> progress)
+    static async Task RunReleaseToolAsync(string repository, string python, string tool, string[] args, IProgress<string> progress)
+    {
+        var release = await Releases.LatestAsync()
+            ?? throw new InvalidOperationException(Localization.Text("Couldn't read the server address from the current Excalibur release."));
+        await RunToolAsync(repository, python, tool, args, progress, release.Server);
+    }
+
+    static async Task RunToolAsync(string repository, string python, string tool, string[] args, IProgress<string> progress,
+        string? releaseServer = null)
     {
         var info = new ProcessStartInfo(python)
         {
@@ -123,6 +139,7 @@ public static class GameUpdatePreparation
         foreach (var arg in new[] { "-u", Path.Combine(repository, "tools", tool) }.Concat(args))
             info.ArgumentList.Add(arg);
         info.Environment["PYTHONUTF8"] = "1";
+        if (releaseServer != null) info.Environment["EXCALIBUR_SERVER"] = releaseServer;
         using var process = Process.Start(info) ?? throw new InvalidOperationException("Could not start game update analysis.");
         async Task Read(TextReader reader)
         {

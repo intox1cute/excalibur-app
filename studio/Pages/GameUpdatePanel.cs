@@ -10,7 +10,7 @@ public sealed class GameUpdatePanel : UserControl
 {
     readonly EngineKit engine;
     readonly Func<string?> game;
-    readonly Button prepare, apply, choose, open, build, commit, publish;
+    readonly Button prepare, prepareClient, apply, choose, open, build, commit, publish;
     readonly TextBlock status = new() { TextWrapping = TextWrapping.Wrap, Foreground = Look.Brush(Look.Dim), MaxWidth = 760 };
     readonly TextBox output = new() { IsReadOnly = true, AcceptsReturn = true, Height = 125, TextWrapping = TextWrapping.Wrap };
     readonly DispatcherTimer readinessTimer;
@@ -26,6 +26,7 @@ public sealed class GameUpdatePanel : UserControl
             report = Directory.EnumerateDirectories(GameUpdatePreparation.Reports).OrderDescending()
                 .FirstOrDefault(p => File.Exists(Path.Combine(p, "protocol.json")) && File.Exists(Path.Combine(p, "tables.json")));
         prepare = Look.Secondary(Localization.Text("Prepare local update"), Look.Refresh, () => _ = Prepare());
+        prepareClient = Look.Secondary(Localization.Text("Prepare Steam client"), Look.Refresh, () => _ = PrepareClient());
         apply = Look.Secondary(Localization.Text("Apply game tables locally"), Look.Download, () => _ = Apply());
         build = Look.Secondary(Localization.Text("Build client locally"), Look.Refresh, () => _ = Build());
         commit = Look.Secondary(Localization.Text("Commit reviewed sources"), Look.Tag, () => _ = Commit());
@@ -39,10 +40,10 @@ public sealed class GameUpdatePanel : UserControl
             {
                 new TextBlock
                 {
-                    Text = Localization.Text("Analyze Steam locally, apply server tables, and review client/protocol changes. After porting them, build and test the client locally, commit reviewed sources, then publish the tested kit to GitHub. Players receive Update after a compatible release is published."),
+                    Text = Localization.Text("Prepare the Steam update, review the protocol report, then build and test the client. Commit the reviewed changes and publish to GitHub to make Update available to players."),
                     TextWrapping = TextWrapping.Wrap, MaxWidth = 760, Foreground = Look.Brush(Look.Dim),
                 },
-                MainWindow.Row(prepare, open), MainWindow.Row(apply, build), MainWindow.Row(commit, publish), choose, status, output,
+                MainWindow.Row(prepare, open), MainWindow.Row(prepareClient, build), MainWindow.Row(apply, commit, publish), choose, status, output,
             },
         };
         readinessTimer = new DispatcherTimer(TimeSpan.FromSeconds(3), DispatcherPriority.Background, (_, _) => Refresh());
@@ -63,6 +64,7 @@ public sealed class GameUpdatePanel : UserControl
         commit.IsEnabled = !busy && report != null && repository != null && blocker == null;
         publish.IsEnabled = !busy && report != null && repository != null && blocker == null;
         open.IsEnabled = !busy && report != null;
+        prepareClient.IsEnabled = !busy && report != null && repository != null && blocker != null;
         if (!busy) status.Text = blocker ?? (report != null ? GameUpdatePreparation.TablesAlreadyApplied(report)
                 ? Localization.Text("Local tables applied. Review the report and port the client/server changes before publishing.")
                 : Localization.Text("Report ready. Review it and apply the local server tables.")
@@ -128,16 +130,32 @@ public sealed class GameUpdatePanel : UserControl
         {
             report = await GameUpdatePreparation.PrepareAsync(baseline, steam, repository, engine.Python ?? Project.Find().Python,
                 new Progress<string>(line => { status.Text = line; output.Text += line + Environment.NewLine; }));
-            if (HostedServer.Downloaded && !GameUpdatePreparation.TablesAlreadyApplied(report))
-            {
-                await GameUpdatePreparation.ApplyTablesAsync(report, engine.Python ?? Project.Find().Python);
-                output.Text += Localization.Text("Game tables applied locally. Client and protocol changes still require review.") + Environment.NewLine;
-            }
+            if (GameUpdatePreparation.ReleaseBlocker(report, repository) != null)
+                await ImportClient(steam);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or SwzException or System.ComponentModel.Win32Exception or System.Text.Json.JsonException)
         {
             output.Text += e.Message + Environment.NewLine;
         }
+        catch (GameUpdatePreparation.ToolReportedFailure) { }
+        finally { busy = false; Refresh(); }
+    }
+
+    async Task ImportClient(string steam)
+    {
+        await GameUpdatePreparation.PrepareClientAsync(report!, steam, repository!, engine.Python ?? Project.Find().Python,
+            new Progress<string>(line => { status.Text = line; output.Text += line + Environment.NewLine; }));
+        output.Text += Localization.Text("Steam build imported. Review the protocol report before publishing.") + Environment.NewLine;
+    }
+
+    async Task PrepareClient()
+    {
+        if (busy || report == null || repository == null || GameFinder.SteamInstall() is not { } steam) return;
+        busy = true;
+        Refresh();
+        try { await ImportClient(steam); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException
+            or System.ComponentModel.Win32Exception) { output.Text += e.Message + Environment.NewLine; }
         catch (GameUpdatePreparation.ToolReportedFailure) { }
         finally { busy = false; Refresh(); }
     }
