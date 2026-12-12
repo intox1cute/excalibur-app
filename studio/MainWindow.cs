@@ -50,6 +50,8 @@ public sealed class MainWindow : Window
     readonly Image profileAvatar = new() { Width = 32, Height = 32, Stretch = Stretch.UniformToFill };
     string? profileAvatarKey;
     bool startingGame;
+    bool checkingReleases, closed;
+    long lastProbe = -3000;
 
     readonly LauncherAccess access;
     bool CanShow(string name) => name switch
@@ -161,7 +163,14 @@ public sealed class MainWindow : Window
             await CheckOnline();
             if (OldVersions.KeepAll && await OldVersions.EnsurePackAsync() == null && OldVersions.Missing().Count > 0) OldVersions.Job.GetAll();
         };
-        new DispatcherTimer(TimeSpan.FromMinutes(30), DispatcherPriority.Background, (_, _) => { if (!working) _ = CheckOnline(); }).Start();
+        var poll = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
+        poll.Tick += (_, _) => _ = ProbeUpdates();
+        Activated += (_, _) => _ = ProbeUpdates();
+        var full = new DispatcherTimer { Interval = TimeSpan.FromMinutes(30) };
+        full.Tick += (_, _) => { if (!working) _ = CheckOnline(); };
+        poll.Start();
+        full.Start();
+        Closed += (_, _) => { closed = true; poll.Stop(); full.Stop(); };
         ConfigureAccess((Grid)Content);
         new DispatcherTimer(TimeSpan.FromSeconds(3), DispatcherPriority.Background, (_, _) =>
         {
@@ -594,14 +603,49 @@ public sealed class MainWindow : Window
     }
 
 
+    async Task ProbeUpdates()
+    {
+        if (closed || !checkedOnline || checkingReleases || working || startingGame || !appUpdate.IsEnabled ||
+            Environment.TickCount64 - lastProbe < 3000) return;
+        lastProbe = Environment.TickCount64;
+        checkingReleases = true;
+        try
+        {
+            var gameTask = Releases.LatestAsync(probe: true, known: latest?.Name);
+            var appTask = Releases.LatestAppAsync(probe: true, known: latestApp?.Name);
+            await Task.WhenAll(gameTask, appTask);
+            if (closed || working || startingGame || !appUpdate.IsEnabled) return;
+            var gameRelease = await gameTask;
+            var appRelease = await appTask;
+            var newGame = gameRelease != null && string.CompareOrdinal(gameRelease.Name, latest?.Name) > 0;
+            var newApp = appRelease != null && string.CompareOrdinal(appRelease.Name, latestApp?.Name) > 0;
+            if (!newApp && !newGame) return;
+            if (newGame) latest = gameRelease;
+            if (newApp) { latestApp = appRelease; await CheckApp(); }
+            Refresh();
+            if (newGame && !state.GameRunning) await UpdateServer();
+        }
+        finally { checkingReleases = false; }
+    }
+
     async Task CheckOnline()
+    {
+        if (closed || checkingReleases) return;
+        checkingReleases = true;
+        try { await CheckAllReleases(); }
+        finally { checkingReleases = false; }
+    }
+
+    async Task CheckAllReleases()
     {
         var excaliburTask = Releases.LatestAsync();
         var officialTask = EngineKit.OfficialPaused ? Task.FromResult<OfficialRelease?>(null) : Releases.LatestOfficialAsync();
         var appTask = Releases.LatestAppAsync();
-        latest = await excaliburTask ?? latest;
+        if (await excaliburTask is { } found && string.CompareOrdinal(found.Name, latest?.Name) >= 0)
+            latest = found;
         latestOfficial = await officialTask ?? latestOfficial;
-        latestApp = await appTask ?? latestApp;
+        if (await appTask is { } app && string.CompareOrdinal(app.Name, latestApp?.Name) >= 0)
+            latestApp = app;
         checkedOnline = true;
         foreach (var product in Enum.GetValues<Product>())
         {

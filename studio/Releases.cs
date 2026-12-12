@@ -179,13 +179,19 @@ public static class Releases
         }
         return null;
     }
-    static async Task<(JsonNode Manifest, Dictionary<string, string> Urls)?> LatestByDownloadAsync(Product product, string repo)
+    static readonly HttpClient redirects = new(new HttpClientHandler { AllowAutoRedirect = false })
     {
-        using var handler = new HttpClientHandler { AllowAutoRedirect = false };
-        using var http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(15) };
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("ExcaliburApp/1.0");
+        Timeout = TimeSpan.FromSeconds(8)
+    };
+
+    static async Task<(JsonNode Manifest, Dictionary<string, string> Urls)?> LatestByDownloadAsync(
+        Product product, string repo, string? known = null, bool probe = false)
+    {
+        using var request = new HttpRequestMessage(probe ? HttpMethod.Head : HttpMethod.Get,
+            $"https://github.com/{repo}/releases/latest/download/{Manifest(product)}");
+        request.Headers.UserAgent.ParseAdd("ExcaliburApp/1.0");
         string target;
-        using (var redirect = await http.GetAsync($"https://github.com/{repo}/releases/latest/download/{Manifest(product)}"))
+        using (var redirect = await redirects.SendAsync(request, HttpCompletionOption.ResponseHeadersRead))
         {
             if (redirect.Headers.Location is not { } location)
                 throw new HttpRequestException($"{(int)redirect.StatusCode} {redirect.ReasonPhrase}", null, redirect.StatusCode);
@@ -194,10 +200,26 @@ public static class Releases
         var expected = $"https://github.com/{repo}/releases/download/";
         if (!target.StartsWith(expected, StringComparison.OrdinalIgnoreCase) || target.IndexOf('/', expected.Length) < 0)
             throw new HttpRequestException($"unexpected redirect to {target}");
+        if (probe)
+        {
+            var tag = target[expected.Length..target.LastIndexOf('/')];
+            var prefix = product.ToString().ToLowerInvariant() + "-";
+            if (!tag.StartsWith(prefix, StringComparison.Ordinal) || tag.Contains('/') ||
+                !target.EndsWith("/" + Manifest(product), StringComparison.Ordinal) ||
+                string.CompareOrdinal(tag[prefix.Length..], known) <= 0) return null;
+        }
         using var follow = Client();
         follow.Timeout = TimeSpan.FromSeconds(15);
         var cut = target.LastIndexOf('/') + 1;
         return await FromFolderAsync(follow, target[..cut], target[cut..]);
+    }
+
+    // Poll the small release redirect, without consuming GitHub API quota or downloading unchanged manifests.
+    static async Task<(JsonNode Manifest, Dictionary<string, string> Urls)?> ProbeAsync(Product product, string? known)
+    {
+        if (Repo(product) is not { } repo) return null;
+        try { return await LatestByDownloadAsync(product, repo, known, probe: true); }
+        catch (Exception e) when (Fallible(e) || e is IOException or NullReferenceException) { return null; }
     }
 
     static IEnumerable<string> AssetNames(JsonNode? node) => node switch
@@ -220,9 +242,10 @@ public static class Releases
         && string.CompareOrdinal(current, newest) >= 0
         && string.CompareOrdinal(current, minimum) >= 0;
 
-    public static async Task<Release?> LatestAsync()
+    public static async Task<Release?> LatestAsync(bool probe = false, string? known = null)
     {
-        if (await LatestManifestAsync(Product.Excalibur) is not var (m, urls)) return null;
+        var result = probe ? await ProbeAsync(Product.Excalibur, known) : await LatestManifestAsync(Product.Excalibur);
+        if (result is not var (m, urls)) return null;
         try
         {
             var kit = Read(m["client_package"] ?? m, urls);
@@ -246,9 +269,10 @@ public static class Releases
         catch (Exception e) when (e is NullReferenceException or InvalidOperationException or FormatException) { return null; }
     }
 
-    public static async Task<AppRelease?> LatestAppAsync()
+    public static async Task<AppRelease?> LatestAppAsync(bool probe = false, string? known = null)
     {
-        if (await LatestManifestAsync(Product.App) is not var (m, urls)) return null;
+        var result = probe ? await ProbeAsync(Product.App, known) : await LatestManifestAsync(Product.App);
+        if (result is not var (m, urls)) return null;
         try
         {
             return Read(m, urls) is { } exe ? new AppRelease((string)m["release"]!, exe) : null;
