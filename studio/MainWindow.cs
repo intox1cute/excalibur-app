@@ -51,6 +51,7 @@ public sealed class MainWindow : Window
     string? profileAvatarKey;
     bool startingGame;
     bool checkingReleases, closed;
+    bool probingApp, upgradeRequired;
     long lastProbe = -3000;
 
     readonly LauncherAccess access;
@@ -165,12 +166,15 @@ public sealed class MainWindow : Window
         };
         var poll = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
         poll.Tick += (_, _) => _ = ProbeUpdates();
-        Activated += (_, _) => _ = ProbeUpdates();
+        var launcherPoll = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        launcherPoll.Tick += (_, _) => _ = ProbeLauncher();
+        launcherPoll.Start();
+        Activated += (_, _) => { _ = ProbeLauncher(); _ = ProbeUpdates(); };
         var full = new DispatcherTimer { Interval = TimeSpan.FromMinutes(30) };
         full.Tick += (_, _) => { if (!working) _ = CheckOnline(); };
         poll.Start();
         full.Start();
-        Closed += (_, _) => { closed = true; poll.Stop(); full.Stop(); };
+        Closed += (_, _) => { closed = true; poll.Stop(); launcherPoll.Stop(); full.Stop(); };
         ConfigureAccess((Grid)Content);
         new DispatcherTimer(TimeSpan.FromSeconds(3), DispatcherPriority.Background, (_, _) =>
         {
@@ -603,6 +607,22 @@ public sealed class MainWindow : Window
     }
 
 
+    async Task ProbeLauncher()
+    {
+        if (closed || probingApp || working || !appUpdate.IsEnabled) return;
+        probingApp = true;
+        try
+        {
+            var release = await Releases.LatestAppAsync(probe: true, known: latestApp?.Name);
+            if (closed || working || !appUpdate.IsEnabled || release == null ||
+                string.CompareOrdinal(release.Name, latestApp?.Name) <= 0) return;
+            latestApp = release;
+            await CheckApp();
+            Refresh();
+        }
+        finally { probingApp = false; }
+    }
+
     async Task ProbeUpdates()
     {
         if (closed || !checkedOnline || checkingReleases || working || startingGame || !appUpdate.IsEnabled ||
@@ -611,19 +631,12 @@ public sealed class MainWindow : Window
         checkingReleases = true;
         try
         {
-            var gameTask = Releases.LatestAsync(probe: true, known: latest?.Name);
-            var appTask = Releases.LatestAppAsync(probe: true, known: latestApp?.Name);
-            await Task.WhenAll(gameTask, appTask);
+            var gameRelease = await Releases.LatestAsync(probe: true, known: latest?.Name);
             if (closed || working || startingGame || !appUpdate.IsEnabled) return;
-            var gameRelease = await gameTask;
-            var appRelease = await appTask;
-            var newGame = gameRelease != null && string.CompareOrdinal(gameRelease.Name, latest?.Name) > 0;
-            var newApp = appRelease != null && string.CompareOrdinal(appRelease.Name, latestApp?.Name) > 0;
-            if (!newApp && !newGame) return;
-            if (newGame) latest = gameRelease;
-            if (newApp) { latestApp = appRelease; await CheckApp(); }
+            if (gameRelease == null || string.CompareOrdinal(gameRelease.Name, latest?.Name) <= 0) return;
+            latest = gameRelease;
             Refresh();
-            if (newGame && !state.GameRunning) await UpdateServer();
+            if (!state.GameRunning) await UpdateServer();
         }
         finally { checkingReleases = false; }
     }
@@ -719,9 +732,11 @@ public sealed class MainWindow : Window
         else if (!LauncherCurrent())
         {
             Status(Localization.Text("Launcher update required"),
-                Localization.Text("Update Excalibur before installing, updating or playing the game."),
-                Localization.Text("App update available"), Look.Download, () => _ = UpdateApp());
-            main.IsEnabled = !running && !working && appUpdate.IsEnabled && appUpdate.IsVisible;
+                Localization.Text("Update the launcher to start the game."),
+                appUpdate.IsVisible ? Localization.Text("Update launcher") : Localization.Text("Retry check"),
+                appUpdate.IsVisible ? Look.Download : Look.Refresh,
+                () => _ = appUpdate.IsVisible ? UpdateApp() : CheckOnline());
+            main.IsEnabled = !running && !working && !startingGame && appUpdate.IsEnabled;
         }
         else if (!copy)
         {
@@ -947,7 +962,7 @@ public sealed class MainWindow : Window
         if (serverWasRunning && engine.Python is { } python && !HostedServer.Running) HostedServer.Start(python);
     }
 
-    bool LauncherCurrent() => Releases.CanInstall(Releases.AppVersion, latestApp?.Name, latest?.MinimumApp);
+    bool LauncherCurrent() => !upgradeRequired && Releases.CanInstall(Releases.AppVersion, latestApp?.Name, latest?.MinimumApp);
 
     async Task<bool> CheckInstallVersion()
     {
@@ -1343,17 +1358,9 @@ public sealed class MainWindow : Window
             settings.SetGameTicket(region, await access.GameTicket());
             if (requested != null) access.SelectRegion(region);
         }
-        catch (HttpRequestException e) when (e.StatusCode == System.Net.HttpStatusCode.UpgradeRequired)
-        {
-            Notify(Localization.Text("Launcher update required"),
-                Localization.Text("Update Excalibur before installing, updating or playing the game."), NotificationType.Warning);
-            await CheckOnline();
-            return;
-        }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException or InvalidOperationException or IOException or UnauthorizedAccessException)
         {
-            Notify(Localization.Text("Excalibur access"), Localization.Text("Couldn't get permission to start the game. Check your sign-in and connection."), NotificationType.Warning);
-            Refresh();
+            HandleLaunchError(e);
             return;
         }
         var engineOptions = settings.Engine();
@@ -1367,6 +1374,22 @@ public sealed class MainWindow : Window
             }
         }
         GameFinder.Play(target);
+        Refresh();
+    }
+
+    void HandleLaunchError(Exception error)
+    {
+        if (error is HttpRequestException { StatusCode: System.Net.HttpStatusCode.UpgradeRequired })
+            upgradeRequired = true;
+        if (upgradeRequired || (latestApp != null && !LauncherCurrent()))
+        {
+            Notify(Localization.Text("Launcher update required"),
+                Localization.Text("Update the launcher to start the game."), NotificationType.Warning);
+            _ = ProbeLauncher();
+            _ = CheckOnline();
+        }
+        else
+            Notify(Localization.Text("Excalibur access"), Localization.Text("Couldn't get permission to start the game. Check your sign-in and connection."), NotificationType.Warning);
         Refresh();
     }
 

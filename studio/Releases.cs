@@ -187,8 +187,9 @@ public static class Releases
     static async Task<(JsonNode Manifest, Dictionary<string, string> Urls)?> LatestByDownloadAsync(
         Product product, string repo, string? known = null, bool probe = false)
     {
-        using var request = new HttpRequestMessage(probe ? HttpMethod.Head : HttpMethod.Get,
+        using var request = new HttpRequestMessage(probe && product != Product.App ? HttpMethod.Head : HttpMethod.Get,
             $"https://github.com/{repo}/releases/latest/download/{Manifest(product)}");
+        if (probe) request.Headers.CacheControl = new() { NoCache = true };
         request.Headers.UserAgent.ParseAdd("ExcaliburApp/1.0");
         string target;
         using (var redirect = await redirects.SendAsync(request, HttpCompletionOption.ResponseHeadersRead))
