@@ -87,6 +87,8 @@ public sealed class LauncherAccess(Uri endpoint)
     {
         using var req = new HttpRequestMessage(form == null ? HttpMethod.Get : HttpMethod.Post, new Uri(endpoint, path));
         req.Headers.Add("X-Excalibur-Device", Device.Value);
+        if (path == "/api/access/game-ticket" && Releases.AppVersion is { } version)
+            req.Headers.Add("X-Excalibur-Version", version);
         if (token != null) req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         if (form != null) req.Content = new FormUrlEncodedContent(form);
         using var reply = await Http.SendAsync(req, cancel);

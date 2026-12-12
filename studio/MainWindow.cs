@@ -633,7 +633,7 @@ public sealed class MainWindow : Window
         if (closed || checkingReleases) return;
         checkingReleases = true;
         try { await CheckAllReleases(); }
-        finally { checkingReleases = false; }
+        finally { checkingReleases = false; if (!closed && latestApp == null) Refresh(); }
     }
 
     async Task CheckAllReleases()
@@ -709,13 +709,19 @@ public sealed class MainWindow : Window
             Status(Localization.Text("Brawlhalla not found"), Localization.Text("Install it from Steam, or show where it is."), Localization.Text("Locate"), Look.Folder, () => _ = Locate());
             main.IsEnabled = true;
         }
-        else if (latestApp != null && latest != null && (installed != have || !copy || !EngineKit.LauncherOk(game))
-                 && !Releases.CanInstall(Releases.AppVersion, latestApp.Name, latest.MinimumApp))
+        else if (latestApp == null)
+        {
+            Status(Localization.Text("Checking for the latest version..."),
+                checkedOnline ? Localization.Text("Can't reach the update server right now.") : "",
+                Localization.Text("Retry check"), Look.Refresh, () => _ = CheckOnline());
+            main.IsEnabled = checkedOnline && !checkingReleases && !running;
+        }
+        else if (!LauncherCurrent())
         {
             Status(Localization.Text("Launcher update required"),
-                Localization.Text("Update the Excalibur launcher before installing or updating the game."),
+                Localization.Text("Update Excalibur before installing, updating or playing the game."),
                 Localization.Text("App update available"), Look.Download, () => _ = UpdateApp());
-            main.IsEnabled = !running && !working && appUpdate.IsEnabled;
+            main.IsEnabled = !running && !working && appUpdate.IsEnabled && appUpdate.IsVisible;
         }
         else if (!copy)
         {
@@ -941,6 +947,8 @@ public sealed class MainWindow : Window
         if (serverWasRunning && engine.Python is { } python && !HostedServer.Running) HostedServer.Start(python);
     }
 
+    bool LauncherCurrent() => Releases.CanInstall(Releases.AppVersion, latestApp?.Name, latest?.MinimumApp);
+
     async Task<bool> CheckInstallVersion()
     {
         if (working) return false;
@@ -953,8 +961,8 @@ public sealed class MainWindow : Window
                 detail.Text = Localization.Text("Can't reach the update server right now.");
                 return false;
             }
-            latestApp = newest;
-            if (Releases.CanInstall(Releases.AppVersion, newest.Name, latest.MinimumApp)) return true;
+            if (string.CompareOrdinal(newest.Name, latestApp?.Name) >= 0) latestApp = newest;
+            if (LauncherCurrent()) return true;
             await CheckApp();
             Notify(Localization.Text("Launcher update required"),
                 Localization.Text("Update the Excalibur launcher before installing or updating the game."), NotificationType.Warning);
@@ -1076,8 +1084,9 @@ public sealed class MainWindow : Window
 
     async Task UpdateApp()
     {
-        if (latestApp == null || working) return;
+        if (latestApp == null || working || !appUpdate.IsEnabled || startingGame) return;
         appUpdate.IsEnabled = false;
+        main.IsEnabled = false;
         try
         {
             await AppUpdate.ApplyAsync(latestApp, new Progress<double>(p => SetButtonText(appUpdate, Localization.Format($"Updating the app {p:P0}"))));
@@ -1087,6 +1096,7 @@ public sealed class MainWindow : Window
         {
             SetButtonText(appUpdate, Localization.Text("App update failed. Try again"));
             appUpdate.IsEnabled = true;
+            Refresh();
         }
     }
 
@@ -1312,6 +1322,7 @@ public sealed class MainWindow : Window
 
     async Task LaunchExcalibur(string target, AppState? preview = null)
     {
+        if (!LauncherCurrent() || !appUpdate.IsEnabled) { Refresh(); return; }
         if (GameCopy.IsCopy(target))
         {
             var steam = await Task.Run(() => GameCopy.SteamState(target, GameFinder.SteamInstall(), _ => false));
@@ -1328,8 +1339,16 @@ public sealed class MainWindow : Window
         {
             var requested = settings.NextManagedRegion();
             var region = requested ?? SelectedRegion(settings) ?? await ServerStatus.SelectRegionAsync(settings.ManagedRegions());
+            if (!LauncherCurrent() || !appUpdate.IsEnabled) return;
             settings.SetGameTicket(region, await access.GameTicket());
             if (requested != null) access.SelectRegion(region);
+        }
+        catch (HttpRequestException e) when (e.StatusCode == System.Net.HttpStatusCode.UpgradeRequired)
+        {
+            Notify(Localization.Text("Launcher update required"),
+                Localization.Text("Update Excalibur before installing, updating or playing the game."), NotificationType.Warning);
+            await CheckOnline();
+            return;
         }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException or InvalidOperationException or IOException or UnauthorizedAccessException)
         {
