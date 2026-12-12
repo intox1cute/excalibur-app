@@ -9,6 +9,7 @@ public interface IServerData
     LinkState State { get; }
     string Message { get; }
     bool SignedIn { get; }
+    bool ManagedSignIn => false;
     string Account { get; }
     event Action? Changed;
     Task<JsonNode?> Stats(string query);
@@ -49,14 +50,21 @@ public sealed class OnlineService : IServerData, IAsyncDisposable
     readonly ServerAccounts accounts;
     ServerLink? link;
 
-    public OnlineService(ServerAccounts accounts) => this.accounts = accounts;
+    readonly LauncherAccess? access;
+    public OnlineService(ServerAccounts accounts, LauncherAccess? access = null)
+    {
+        this.accounts = accounts;
+        this.access = access;
+    }
+
+    public bool ManagedSignIn => access != null && Server is { } s && GameSettings.IsManaged(s);
 
     public ServerEntry? Server { get; private set; }
     public LinkState State => link?.State ?? LinkState.Off;
     public string Message => link?.Message ?? "";
     public ExcaliburClient? Client => link?.Client;
-    public bool SignedIn => Server is { } s && (Client?.Token is { Length: > 0 } || accounts.For(s.Host, s.Port) != null);
-    public string Account => Client?.Account is { Length: > 0 } a ? a : Server is { } s ? accounts.For(s.Host, s.Port)?.Account ?? "" : "";
+    public bool SignedIn => ManagedSignIn ? Client != null : Server is { } s && (Client?.Token is { Length: > 0 } || accounts.For(s.Host, s.Port) != null);
+    public string Account => ManagedSignIn ? (string?)access?.Account?["discord_name"] ?? "" : Client?.Account is { Length: > 0 } a ? a : Server is { } s ? accounts.For(s.Host, s.Port)?.Account ?? "" : "";
     public event Action? Changed;
 
     public async Task UseAsync(ServerEntry? server)
@@ -70,11 +78,15 @@ public sealed class OnlineService : IServerData, IAsyncDisposable
         Server = server;
         if (server != null)
         {
-            var l = new ServerLink(server.Host, server.Port, AppName, accounts.InstallId, () => accounts.For(server.Host, server.Port)?.Token);
+            // Never reuse the game's single-use ticket or send a launcher ticket to a custom host.
+            var managed = ManagedSignIn;
+            var l = new ServerLink(server.Host, server.Port, AppName, accounts.InstallId,
+                () => accounts.For(server.Host, server.Port)?.Token,
+                ticket: managed ? access!.GameTicket : null);
             l.Changed += () => Changed?.Invoke();
             l.SignedIn += s =>
             {
-                if (s.Ok) accounts.Save(server.Host, server.Port, s.Token, s.Account);
+                if (!managed && s.Ok) accounts.Save(server.Host, server.Port, s.Token, s.Account);
                 Changed?.Invoke();
             };
             link = l;

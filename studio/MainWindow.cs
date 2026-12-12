@@ -574,7 +574,7 @@ public sealed class MainWindow : Window
     OnlinePage MakeOnline()
     {
         var settings = new GameSettings(state);
-        online ??= new OnlineService(new Net.ServerAccounts(Net.ServerAccounts.DefaultFile, () => settings.ServerFile));
+        online ??= new OnlineService(new Net.ServerAccounts(Net.ServerAccounts.DefaultFile, () => settings.ServerFile), access);
         return new OnlinePage(online, new OnlineHooks(
             () => access.Owner ? OnlineService.KnownServers(settings) : settings.ManagedRegions(),
             online.UseAsync,

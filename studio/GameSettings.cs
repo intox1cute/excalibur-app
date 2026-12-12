@@ -162,6 +162,9 @@ public sealed class GameSettings(AppState state)
         .Concat(ReadServers(Mods()["servers"]))
         .DistinctBy(s => (s.Host.ToUpperInvariant(), s.Port)).ToArray();
 
+    internal static bool IsManaged(ServerEntry server) =>
+        Regions.Value.Any(region => region.Same(server.Host, server.Port));
+
     public IReadOnlyList<ServerEntry> ManagedRegions() => Regions.Value;
 
     public ServerEntry? NextManagedRegion()

@@ -119,10 +119,10 @@ public sealed class LauncherAccess(Uri endpoint)
         RegionAddress = region.Address;
     }
 
-    public async Task<string> GameTicket()
+    public async Task<string> GameTicket(CancellationToken cancel = default)
     {
         if (!Approved) throw new InvalidOperationException(Localization.Text("Excalibur access is required."));
-        var reply = await Send("/api/access/game-ticket", new());
+        var reply = await Send("/api/access/game-ticket", new(), cancel);
         return (string?)reply?["token"] ?? throw new InvalidOperationException(Localization.Text("No game ticket returned."));
     }
 

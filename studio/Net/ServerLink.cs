@@ -2,7 +2,8 @@ namespace ExcaliburStudio.Net;
 
 public enum LinkState { Off, Connecting, Online, Waiting, Stopped }
 
-public sealed class ServerLink(string host, int port, string app, string installId, Func<string?> token, Func<ExcaliburClient>? make = null) : IAsyncDisposable
+public sealed class ServerLink(string host, int port, string app, string installId, Func<string?> token, Func<ExcaliburClient>? make = null,
+    Func<CancellationToken, Task<string>>? ticket = null) : IAsyncDisposable
 {
     public static TimeSpan[] Backoff { get; set; } = [TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(60)];
 
@@ -52,7 +53,19 @@ public sealed class ServerLink(string host, int port, string app, string install
             var closed = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
             c.Closed += why => closed.TrySetResult(why);
             c.SignedIn += s => SignedIn?.Invoke(s);
-            var r = await c.ConnectAsync(Host, Port, app, installId, token(), stop.Token);
+            LoginResult r;
+            try
+            {
+                var credential = ticket == null ? token() : await ticket(stop.Token);
+                r = await c.ConnectAsync(Host, Port, app, installId, credential, stop.Token);
+            }
+            catch (Exception e) when (e is HttpRequestException or InvalidOperationException or OperationCanceledException
+                or System.Text.Json.JsonException or IOException or System.Net.Sockets.SocketException)
+            {
+                var message = e is HttpRequestException { StatusCode: System.Net.HttpStatusCode.UpgradeRequired }
+                    ? "Update the launcher to start the game." : "The sign-in server is unavailable. Try again later.";
+                r = new LoginResult(false, false, Localization.Text(message));
+            }
             if (r.Ok)
             {
                 failures = 0;

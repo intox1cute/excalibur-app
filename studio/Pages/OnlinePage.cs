@@ -141,7 +141,7 @@ public sealed partial class OnlinePage : UserControl
             if (data.SignedIn)
             {
                 account.Children.Add(new TextBlock { Text = data.Account.Length > 0 ? data.Account : Localization.Text("Signed in"), FontSize = 14, FontWeight = FontWeight.Bold, Foreground = Look.Brush(Look.Good), VerticalAlignment = VerticalAlignment.Center });
-                account.Children.Add(Look.Link(Localization.Text("Sign out"), Look.Close, () =>
+                if (!data.ManagedSignIn) account.Children.Add(Look.Link(Localization.Text("Sign out"), Look.Close, () =>
                 {
                     if (Confirmed("signout", Localization.Text("Click Sign out again to sign out here. The game stays signed in."))) _ = Relink(data.SignOut, Localization.Text("You're signed out of this server."));
                 }));
