@@ -188,7 +188,8 @@ public static class Releases
         Product product, string repo, string? known = null, bool probe = false)
     {
         using var request = new HttpRequestMessage(probe && product != Product.App ? HttpMethod.Head : HttpMethod.Get,
-            $"https://github.com/{repo}/releases/latest/download/{Manifest(product)}");
+            $"https://github.com/{repo}/releases/latest/download/{Manifest(product)}" +
+            (probe && product == Product.App ? $"?check={DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 5}" : ""));
         if (probe) request.Headers.CacheControl = new() { NoCache = true };
         request.Headers.UserAgent.ParseAdd("ExcaliburApp/1.0");
         string target;
@@ -268,6 +269,35 @@ public static class Releases
                     FileList(m["game_file_list"])) : null;
         }
         catch (Exception e) when (e is NullReferenceException or InvalidOperationException or FormatException) { return null; }
+    }
+
+    // GitHub's "latest/download" redirect can lag behind the published tag.
+    // Check the tag independently, fetching the immutable manifest only on change.
+    public static async Task<AppRelease?> ProbeAppTagAsync(string? known)
+    {
+        if (Repo(Product.App) is not { } repo) return null;
+        try
+        {
+            var root = $"https://github.com/{repo}/releases/";
+            using var request = new HttpRequestMessage(HttpMethod.Get,
+                root + "latest?check=" + DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 5);
+            request.Headers.CacheControl = new() { NoCache = true };
+            request.Headers.UserAgent.ParseAdd("ExcaliburApp/1.0");
+            using var response = await redirects.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
+            if (response.Headers.Location is not { } location) return null;
+            var url = new Uri(new Uri(root), location).AbsoluteUri;
+            var prefix = root + "tag/app-";
+            if (!url.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return null;
+            var version = url[prefix.Length..];
+            if (!System.Text.RegularExpressions.Regex.IsMatch(version, @"^[0-9]{8}-[0-9]{2}[0-9a-f]{8}$") ||
+                string.CompareOrdinal(version, known) <= 0) return null;
+            using var http = Client();
+            http.Timeout = TimeSpan.FromSeconds(15);
+            var (m, urls) = await FromFolderAsync(http, root + "download/app-" + version + "/", Manifest(Product.App));
+            return (string?)m["product"] == "app" && (string?)m["release"] == version && Read(m, urls) is { } exe
+                ? new AppRelease(version, exe) : null;
+        }
+        catch (Exception e) when (Fallible(e) || e is IOException or NullReferenceException or FormatException) { return null; }
     }
 
     public static async Task<AppRelease?> LatestAppAsync(bool probe = false, string? known = null)

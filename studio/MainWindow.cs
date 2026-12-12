@@ -53,6 +53,8 @@ public sealed class MainWindow : Window
     bool checkingReleases, closed;
     bool probingApp, upgradeRequired;
     long lastProbe = -3000;
+    long lastAppList = Environment.TickCount64;
+    bool probeTag = true;
 
     readonly LauncherAccess access;
     bool CanShow(string name) => name switch
@@ -613,7 +615,18 @@ public sealed class MainWindow : Window
         probingApp = true;
         try
         {
-            var release = await Releases.LatestAppAsync(probe: true, known: latestApp?.Name);
+            var known = latestApp?.Name ?? Releases.AppVersion;
+            // Alternate independent redirects. Keep the API fallback well below
+            // the unauthenticated rate limit, even with frequent window activation.
+            var tag = probeTag;
+            probeTag = !probeTag;
+            var release = tag ? await Releases.ProbeAppTagAsync(known)
+                : await Releases.LatestAppAsync(probe: true, known: known);
+            if (release == null && !closed && Environment.TickCount64 - lastAppList >= 120000)
+            {
+                lastAppList = Environment.TickCount64;
+                release = await Releases.LatestAppAsync();
+            }
             if (closed || working || !appUpdate.IsEnabled || release == null ||
                 string.CompareOrdinal(release.Name, latestApp?.Name) <= 0) return;
             latestApp = release;
@@ -690,7 +703,10 @@ public sealed class MainWindow : Window
 
     async Task CheckApp()
     {
-        appUpdate.IsVisible = await AppUpdate.AvailableAsync(latestApp);
+        var candidate = latestApp;
+        var available = await AppUpdate.AvailableAsync(candidate);
+        if (candidate != latestApp || closed) return;
+        appUpdate.IsVisible = available;
         if (appUpdate.IsVisible && latestApp != null && notifiedApp != latestApp.Name)
         {
             notifiedApp = latestApp.Name;
