@@ -224,7 +224,9 @@ public sealed class GameSettings(AppState state)
     {
         if (ServerFile is not { } file || JsonFiles.Read(file)?["main"] is not JsonObject o) return null;
         if (o["host"] is not JsonValue h || !h.TryGetValue<string>(out var host) || host.Length == 0) return null;
-        return new ServerEntry(Localization.Text("Main server"), host, Whole(o["port"]) ?? DefaultPort);
+        var port = Whole(o["port"]) ?? DefaultPort;
+        return Regions.Value.FirstOrDefault(region => region.Same(host, port))
+            ?? new ServerEntry(Localization.Text("Main server"), host, port);
     }
 
     public static (string Host, int Port)? ParseAddress(string text)
