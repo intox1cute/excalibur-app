@@ -153,6 +153,7 @@ public sealed class LauncherAccess(Uri endpoint)
         var tabs = new TabControl();
         JsonArray entries = [];
         bool busy = false;
+        string? confirming = null;
         string[] titles = [Localization.Text("Requests"), Localization.Text("Active players"), Localization.Text("Blacklist")];
         string[] labels = ["pending", "approved"];
         static string Text(JsonNode? value) => (string?)value ?? "";
@@ -187,22 +188,35 @@ public sealed class LauncherAccess(Uri endpoint)
                     {
                         new TextBlock { Text = game.Length == 0 ? discord : $"{game} ({discord})",
                             FontSize = 16, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis },
-                        new TextBlock { Text = Localization.Format($"{stateLabel} · {roleLabel} · Requested {at:g}"), Foreground = Look.Brush(Look.Dim), FontSize = 12 },
+                        new TextBlock { Text = Localization.Format($"{stateLabel} Â· {roleLabel} Â· Requested {at:g}"), Foreground = Look.Brush(Look.Dim), FontSize = 12 },
                     }
                 };
                 var buttons = new WrapPanel { ItemSpacing = 6, LineSpacing = 6, VerticalAlignment = VerticalAlignment.Center };
                 if (role != "owner" && id != Text(Account?["discord_id"]) && (role != "admin" || Owner))
                 {
-                    var actions = state switch
+                    var actions = state == "pending" && confirming == id
+                        ? new[] { (Localization.Text("Delete"), "remove_request"), (Localization.Text("Cancel"), "cancel") }
+                        : state switch
                     {
-                        "pending" => new[] { (Localization.Text("Approve"), "approve"), (Localization.Text("Decline"), "reject") },
+                        "pending" => new[] { (Localization.Text("Approve"), "approve"), (Localization.Text("Decline"), "reject"), (Localization.Text("Delete request"), "confirm") },
                         "approved" when Owner => new[] { (Localization.Text("Ban"), "ban"), role == "admin" ? (Localization.Text("Remove admin"), "demote") : (Localization.Text("Make admin"), "promote") },
                         "approved" => new[] { (Localization.Text("Ban"), "ban") },
                         _ => new[] { (Localization.Text("Approve"), "approve"), (Localization.Text("Reopen"), "reopen") }
                     };
+                    if (state == "pending" && confirming == id)
+                        blocks.Children.Add(new TextBlock
+                        {
+                            Text = Localization.Text("Delete the request and unlink this PC? The player can sign in with another Discord account."),
+                            TextWrapping = TextWrapping.Wrap, FontSize = 13, Foreground = Look.Brush(Look.Text)
+                        });
                     foreach (var (label, action) in actions)
-                        buttons.Children.Add(Look.Secondary(label, action is "ban" or "reject" ? Look.Close : Look.Check,
-                            () => _ = Change(id, action)));
+                        buttons.Children.Add(Look.Secondary(label, action is "ban" or "reject" or "confirm" or "remove_request" ? Look.Close : Look.Check,
+                            () =>
+                            {
+                                confirming = action == "confirm" ? id : null;
+                                if (action is "confirm" or "cancel") Render();
+                                else _ = Change(id, action);
+                            }));
                 }
                 var line = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 16, Children = { blocks, buttons } };
                 Grid.SetColumn(buttons, 1);
@@ -223,6 +237,7 @@ public sealed class LauncherAccess(Uri endpoint)
         {
             if (busy) return;
             busy = true;
+            confirming = null;
             rows.IsEnabled = false;
             try
             {
@@ -237,8 +252,8 @@ public sealed class LauncherAccess(Uri endpoint)
 
         foreach (var title in titles) tabs.Items.Add(new TabItem { Header = title });
         tabs.SelectedIndex = 0;
-        tabs.SelectionChanged += (_, _) => Render();
-        search.TextChanged += (_, _) => Render();
+        tabs.SelectionChanged += (_, _) => { confirming = null; Render(); };
+        search.TextChanged += (_, _) => { confirming = null; Render(); };
         var tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12,
             Children = { search, Look.Secondary(Localization.Text("Refresh"), Look.Refresh, () => _ = Change()) } };
         var top = new StackPanel { Spacing = 12,
