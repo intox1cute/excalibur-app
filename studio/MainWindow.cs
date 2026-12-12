@@ -1388,8 +1388,18 @@ public sealed class MainWindow : Window
             _ = ProbeLauncher();
             _ = CheckOnline();
         }
+        else if (error is HttpRequestException { StatusCode: System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden })
+            Notify(Localization.Text("Excalibur access"), Localization.Text("Check your Discord sign-in and account access."), NotificationType.Warning);
+        else if (error is OperationCanceledException or HttpRequestException { StatusCode: null or >= System.Net.HttpStatusCode.InternalServerError })
+            Notify(Localization.Text("Excalibur access"), Localization.Text("The sign-in server is unavailable. Try again later."), NotificationType.Warning);
+        else if (error is IOException or UnauthorizedAccessException)
+            Notify(Localization.Text("Excalibur access"), Localization.Text("Check write access to the game settings."), NotificationType.Warning);
         else
-            Notify(Localization.Text("Excalibur access"), Localization.Text("Couldn't get permission to start the game. Check your sign-in and connection."), NotificationType.Warning);
+        {
+            Notify(Localization.Text("Launcher update required"),
+                Localization.Text("Update the launcher to start the game."), NotificationType.Warning);
+            _ = ProbeLauncher();
+        }
         Refresh();
     }
 
