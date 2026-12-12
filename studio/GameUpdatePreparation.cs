@@ -248,6 +248,7 @@ public static class GameUpdatePreparation
         foreach (var arg in new[] { "-u", Path.Combine(repository, "tools", tool) }.Concat(args))
             info.ArgumentList.Add(arg);
         info.Environment["PYTHONUTF8"] = "1";
+        EngineKit.LimitBuildWorkers(info);
         if (Releases.AppVersion is { } appVersion) info.Environment["EXCALIBUR_APP_VERSION"] = appVersion;
         if (releaseServer != null) info.Environment["EXCALIBUR_SERVER"] = releaseServer;
         using var process = Process.Start(info) ?? throw new InvalidOperationException("Could not start game update analysis.");

@@ -425,6 +425,20 @@ public sealed class EngineKit(Project project)
         Directory.Move(fresh, folder);
     }
 
+    internal static void LimitBuildWorkers(ProcessStartInfo info)
+    {
+        var limit = Math.Clamp(Environment.ProcessorCount / 2, 1, 6);
+        foreach (var key in new[] { "PORT_CONVERT_WORKERS", "PORT_DYNCALLS_WORKERS" })
+        {
+            if (!info.Environment.TryGetValue(key, out var value) ||
+                !int.TryParse(value, out var count) || count < 1 || count > limit)
+                info.Environment[key] = limit.ToString();
+        }
+        info.Environment.TryGetValue("JAVA_TOOL_OPTIONS", out var options);
+        if (options?.Contains("-XX:ActiveProcessorCount=", StringComparison.Ordinal) != true)
+            info.Environment["JAVA_TOOL_OPTIONS"] = $"{options} -XX:ActiveProcessorCount={limit}".Trim();
+    }
+
     async Task<int> RunDriverAsync(string kit, string[] args, Action<string> line, CancellationToken cancel, bool fresh = false)
     {
         var info = new ProcessStartInfo(Python ?? project.Python)
@@ -435,6 +449,7 @@ public sealed class EngineKit(Project project)
         foreach (var a in new[] { "-I", "-u", Path.Combine(kit, "player_engine.py") }.Concat(args)) info.ArgumentList.Add(a);
         info.Environment["PYTHONIOENCODING"] = "utf-8";
         info.Environment["EXCALIBUR_APP_VERSION"] = Releases.AppVersion ?? "";
+        if (args[0] is "install" or "official") LimitBuildWorkers(info);
         if (fresh) info.Environment["EXCALIBUR_FRESH"] = "1";
         lastFailure = null;
         using var p = Process.Start(info) ?? throw new InvalidOperationException("Couldn't start Excalibur's builder.");
