@@ -833,6 +833,7 @@
   "Previous KO": "Предыдущий KO",
   "Profile": "Профиль",
   "Publish to GitHub": "Опубликовать на GitHub",
+  "Publish only after testing a match in the preview. You can leave the match early.": "Перед публикацией проверьте матч в тестовой копии. Из боя можно выйти досрочно.",
   "Publishing is locked: ": "Публикация заблокирована: ",
   "Publishing is locked: the client build still targets {0}. Port and test the new Steam client first.": "Клиент пока настроен на версию {0}. Перед публикацией адаптируйте и проверьте клиент для обновления Steam.",
   "Put it together": "Подготовка сборки",

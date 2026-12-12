@@ -64,11 +64,12 @@ public sealed class GameUpdatePanel : UserControl
         build.IsEnabled = !busy && report != null && repository != null && blocker == null;
         preview.IsEnabled = build.IsEnabled && report != null && File.Exists(Path.Combine(report, "client-built.json"));
         commit.IsEnabled = !busy && report != null && repository != null && blocker == null;
-        publish.IsEnabled = build.IsEnabled && report != null &&
-            File.Exists(Path.Combine(report, "Preview", "Game", "excalibur-match-passed.json"));
+        publish.IsEnabled = build.IsEnabled && report != null && GameUpdatePreparation.CanPublish(report);
         open.IsEnabled = !busy && report != null;
         prepareClient.IsEnabled = !busy && report != null && repository != null && blocker != null;
-        if (!busy) status.Text = blocker ?? (report != null ? GameUpdatePreparation.TablesAlreadyApplied(report)
+        if (!busy && publish.IsEnabled)
+            status.Text = Localization.Text("Publish only after testing a match in the preview. You can leave the match early.");
+        else if (!busy) status.Text = blocker ?? (report != null ? GameUpdatePreparation.TablesAlreadyApplied(report)
                 ? Localization.Text("Local tables applied. Review the report and port the client/server changes before publishing.")
                 : Localization.Text("Report ready. Review it and apply the local server tables.")
             : repository == null ? Localization.Text("Choose your excalibur-engine source folder to enable analysis.")

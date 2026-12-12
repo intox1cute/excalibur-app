@@ -130,7 +130,28 @@ public static class GameUpdatePreparation
     }
 
     public static Task PublishAsync(string report, string repository, string python, IProgress<string> progress) =>
-        RunReleaseToolAsync(repository, python, "publish_update.py", ["--report", report], progress);
+        RunReleaseToolAsync(repository, python, "publish_update.py", ["--report", report, "--confirm-preview"], progress);
+
+    public static bool CanPublish(string report)
+    {
+        try
+        {
+            var target = Path.Combine(report, "Preview", "Game");
+            var marker = Path.Combine(target, "excalibur-preview-check.json");
+            var built = Path.Combine(report, "client-built.json");
+            if (!File.Exists(marker) || !File.Exists(built)) return false;
+            var candidate = JsonNode.Parse(File.ReadAllText(built));
+            var release = (string?)candidate?["release"];
+            if (string.IsNullOrEmpty(release) || EngineKit.Installed(target) != release ||
+                !JsonNode.DeepEquals(candidate, JsonNode.Parse(File.ReadAllText(marker)))) return false;
+            var published = Path.Combine(report, "published.json");
+            return !File.Exists(published) || (string?)JsonNode.Parse(File.ReadAllText(published))?["release"] != release;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return false;
+        }
+    }
 
     public static Task PrepareClientAsync(string report, string steam, string repository, string python, IProgress<string> progress)
     {
