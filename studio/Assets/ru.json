@@ -1,4 +1,11 @@
 {
+  "Step 1 of 5. Prepare the current Steam update.": "Шаг 1 из 5. Подготовьте обновление для текущей версии Brawlhalla в Steam.",
+  "Step 1 of 5. Preparation is incomplete. Retry the update.": "Шаг 1 из 5. Подготовка прервалась. Повторите её после устранения ошибки.",
+  "Step 2 of 5. The latest Steam update is prepared. Review the report and save the changes to Git.": "Шаг 2 из 5. Последнее обновление Steam уже подготовлено. Проверьте отчёт и сохраните изменения в Git.",
+  "Step 3 of 5. Changes saved to Git. Build the client and check startup.": "Шаг 3 из 5. Изменения сохранены в Git. Соберите клиент и проверьте запуск.",
+  "Step 4 of 5. Startup checks passed. Test a match online.": "Шаг 4 из 5. Клиент собран, запуск проверен. Сыграйте сетевой матч в проверочной копии.",
+  "Step 5 of 5. Preview launched. Publish to GitHub once you have verified the match.": "Шаг 5 из 5. Проверочная копия запущена. Если матч работает, опубликуйте обновление на GitHub.",
+  "All 5 steps complete. Release {0} is already on GitHub.": "Все 5 шагов выполнены. Обновление {0} уже опубликовано на GitHub.",
   "Test online": "Проверить онлайн",
   "Prepare the Steam update and review the protocol report. Commit the changes, build the client, and test it online before publishing to GitHub.": "Подготовьте обновление Steam и проверьте отчёт. Сохраните изменения в Git, соберите клиент и проверьте его по сети перед публикацией на GitHub.",
   "Copying Steam files for the online test...": "Копируем файлы Steam для проверки по сети…",

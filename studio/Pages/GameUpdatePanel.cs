@@ -11,7 +11,7 @@ public sealed class GameUpdatePanel : UserControl
     readonly EngineKit engine;
     readonly Func<string?> game;
     readonly Func<string, Task> launchPreview;
-    readonly Button prepare, prepareClient, apply, choose, open, build, preview, commit, publish;
+    readonly Button prepare, apply, choose, open, build, preview, commit, publish;
     readonly TextBlock status = new() { TextWrapping = TextWrapping.Wrap, Foreground = Look.Brush(Look.Dim), MaxWidth = 760 };
     readonly TextBox output = new() { IsReadOnly = true, AcceptsReturn = true, Height = 125, TextWrapping = TextWrapping.Wrap };
     readonly DispatcherTimer readinessTimer;
@@ -25,13 +25,12 @@ public sealed class GameUpdatePanel : UserControl
         this.game = game;
         this.launchPreview = launchPreview;
         report = GameUpdatePreparation.ResumeReport();
-        prepare = Look.Secondary(Localization.Text("Prepare local update"), Look.Refresh, () => _ = Prepare());
-        prepareClient = Look.Secondary(Localization.Text("Prepare Steam client"), Look.Refresh, () => _ = PrepareClient());
+        prepare = StepButton(1, "Prepare local update", Look.Refresh, Prepare);
+        commit = StepButton(2, "Commit reviewed sources", Look.Tag, Commit);
+        build = StepButton(3, "Build client locally", Look.Refresh, Build);
+        preview = StepButton(4, "Test online", Look.Play, Preview);
+        publish = StepButton(5, "Publish to GitHub", Look.Tag, Publish);
         apply = Look.Secondary(Localization.Text("Apply game tables locally"), Look.Download, () => _ = Apply());
-        build = Look.Secondary(Localization.Text("Build client locally"), Look.Refresh, () => _ = Build());
-        preview = Look.Secondary(Localization.Text("Test online"), Look.Play, () => _ = Preview());
-        commit = Look.Secondary(Localization.Text("Commit reviewed sources"), Look.Tag, () => _ = Commit());
-        publish = Look.Secondary(Localization.Text("Publish to GitHub"), Look.Tag, () => _ = Publish());
         choose = Look.Secondary(Localization.Text("Choose engine repository"), Look.Folder, () => _ = ChooseRepository());
         open = Look.Secondary(Localization.Text("Open report"), Look.Logs, () => _ = OpenReport());
         Content = new StackPanel
@@ -39,41 +38,53 @@ public sealed class GameUpdatePanel : UserControl
             Spacing = 9, Margin = new Avalonia.Thickness(0, 8, 0, 8),
             Children =
             {
-                new TextBlock
-                {
-                    Text = Localization.Text("Prepare the Steam update and review the protocol report. Commit the changes, build the client, and test it online before publishing to GitHub."),
-                    TextWrapping = TextWrapping.Wrap, MaxWidth = 760, Foreground = Look.Brush(Look.Dim),
-                },
-                MainWindow.Row(prepare, open), MainWindow.Row(prepareClient, build, preview), MainWindow.Row(apply, commit, publish), choose, status, output,
+                status,
+                MainWindow.Row(prepare, commit, build),
+                MainWindow.Row(preview, publish),
+                MainWindow.Row(open, apply), choose, output,
             },
         };
-        readinessTimer = new DispatcherTimer(TimeSpan.FromSeconds(3), DispatcherPriority.Background, (_, _) => Refresh());
+        readinessTimer = new DispatcherTimer(TimeSpan.FromSeconds(3), DispatcherPriority.Background, (_, _) =>
+        {
+            if (!busy && IsEffectivelyVisible) Refresh();
+        });
         AttachedToVisualTree += (_, _) => readinessTimer.Start();
         DetachedFromVisualTree += (_, _) => readinessTimer.Stop();
         Refresh();
     }
 
+    Button StepButton(int number, string label, string icon, Func<Task> action)
+    {
+        Button? button = null;
+        button = Look.Secondary(Localization.Format($"{number}. {Localization.Text(label)}"), icon, () =>
+        {
+            Refresh();
+            if (button?.IsEnabled == true) _ = action();
+        });
+        return button;
+    }
+
     void Refresh()
     {
         repository = GameUpdatePreparation.FindEngineRepository() ?? repository;
-        prepare.IsEnabled = !busy && repository != null;
         choose.IsVisible = repository == null;
         choose.IsEnabled = !busy;
-        apply.IsEnabled = !busy && report != null && !GameUpdatePreparation.TablesAlreadyApplied(report);
-        var blocker = !busy && report != null ? GameUpdatePreparation.ReleaseBlocker(report, repository) : null;
-        build.IsEnabled = !busy && report != null && repository != null && blocker == null;
-        preview.IsEnabled = build.IsEnabled && report != null && File.Exists(Path.Combine(report, "client-built.json"));
-        commit.IsEnabled = !busy && report != null && repository != null && blocker == null;
-        publish.IsEnabled = build.IsEnabled && report != null && GameUpdatePreparation.CanPublish(report);
         open.IsEnabled = !busy && report != null;
-        prepareClient.IsEnabled = !busy && report != null && repository != null && blocker != null;
-        if (!busy && publish.IsEnabled)
-            status.Text = Localization.Text("Publish only after testing a match in the preview. You can leave the match early.");
-        else if (!busy) status.Text = blocker ?? (report != null ? GameUpdatePreparation.TablesAlreadyApplied(report)
-                ? Localization.Text("Local tables applied. Review the report and port the client/server changes before publishing.")
-                : Localization.Text("Report ready. Review it and apply the local server tables.")
-            : repository == null ? Localization.Text("Choose your excalibur-engine source folder to enable analysis.")
-            : Localization.Text("Ready to prepare a local update."));
+        var step = GameUpdatePreparation.Step.Unavailable;
+        if (!busy)
+        {
+            var state = GameUpdatePreparation.ProgressFor(report, repository, GameFinder.SteamInstall());
+            step = state.Next;
+            status.Text = state.Message;
+        }
+        prepare.IsEnabled = step == GameUpdatePreparation.Step.Prepare;
+        commit.IsEnabled = step == GameUpdatePreparation.Step.Commit;
+        build.IsEnabled = step == GameUpdatePreparation.Step.Build;
+        preview.IsEnabled = (step is GameUpdatePreparation.Step.Preview or GameUpdatePreparation.Step.Publish)
+            && !GameFinder.GameRunning();
+        publish.IsEnabled = step == GameUpdatePreparation.Step.Publish;
+        apply.IsEnabled = step >= GameUpdatePreparation.Step.Commit && report != null &&
+            !GameUpdatePreparation.TablesAlreadyApplied(report);
     }
 
     async Task OpenReport()
@@ -128,7 +139,7 @@ public sealed class GameUpdatePanel : UserControl
             status.Text = Localization.Text("Select your installed Excalibur baseline and keep Brawlhalla installed in Steam.");
             return;
         }
-        busy = true; report = null; output.Text = "";
+        busy = true; output.Text = "";
         Refresh();
         try
         {
@@ -150,18 +161,6 @@ public sealed class GameUpdatePanel : UserControl
         await GameUpdatePreparation.PrepareClientAsync(report!, steam, repository!, engine.Python ?? Project.Find().Python,
             new Progress<string>(line => { status.Text = line; output.Text += line + Environment.NewLine; }));
         output.Text += Localization.Text("Steam build imported. Review the protocol report before publishing.") + Environment.NewLine;
-    }
-
-    async Task PrepareClient()
-    {
-        if (busy || report == null || repository == null || GameFinder.SteamInstall() is not { } steam) return;
-        busy = true;
-        Refresh();
-        try { await ImportClient(steam); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException
-            or System.ComponentModel.Win32Exception) { output.Text += e.Message + Environment.NewLine; }
-        catch (GameUpdatePreparation.ToolReportedFailure) { }
-        finally { busy = false; Refresh(); }
     }
 
     async Task Apply()
@@ -222,6 +221,16 @@ public sealed class GameUpdatePanel : UserControl
             var target = await GameUpdatePreparation.InstallPreviewAsync(report, steam, repository, engine.Python ?? Project.Find().Python,
                 new Progress<string>(line => { status.Text = line; output.Text += line + Environment.NewLine; }));
             await launchPreview(target);
+            var executable = Path.Combine(target, "Brawlhalla.exe");
+            foreach (var process in System.Diagnostics.Process.GetProcessesByName("Brawlhalla"))
+            {
+                using (process)
+                {
+                    if (!string.Equals(process.MainModule?.FileName, executable, StringComparison.OrdinalIgnoreCase)) continue;
+                    File.Copy(Path.Combine(target, "excalibur-preview-check.json"), Path.Combine(report, "preview-launched.json"), true);
+                    break;
+                }
+            }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException
             or System.ComponentModel.Win32Exception)
@@ -238,6 +247,7 @@ public sealed class GameUpdatePanel : UserControl
         {
             await GameUpdatePreparation.CommitReviewedAsync(report, repository, engine.Python ?? Project.Find().Python,
                 new Progress<string>(line => { status.Text = line; output.Text += line + Environment.NewLine; }));
+            File.Copy(Path.Combine(report, "client-import.json"), Path.Combine(report, "commit-ready.json"), true);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
         { output.Text += e.Message + Environment.NewLine; }

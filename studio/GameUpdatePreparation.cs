@@ -132,25 +132,67 @@ public static class GameUpdatePreparation
     public static Task PublishAsync(string report, string repository, string python, IProgress<string> progress) =>
         RunReleaseToolAsync(repository, python, "publish_update.py", ["--report", report, "--confirm-preview"], progress);
 
-    public static bool CanPublish(string report)
+    public enum Step { Unavailable, Prepare, Commit, Build, Preview, Publish, Published }
+
+    public static (Step Next, string Message) ProgressFor(string? report, string? repository, string? steam)
     {
+        if (repository == null)
+            return (Step.Unavailable, Localization.Text("Choose your excalibur-engine source folder to enable analysis."));
+        if (steam == null)
+            return (Step.Unavailable, Localization.Text("Select your installed Excalibur baseline and keep Brawlhalla installed in Steam."));
         try
         {
+            if (report == null || !SnapshotMatches(report, steam))
+                return (Step.Prepare, Localization.Text("Step 1 of 5. Prepare the current Steam update."));
+            if (ReleaseBlocker(report, repository) != null)
+                return (Step.Prepare, Localization.Text("Step 1 of 5. Preparation is incomplete. Retry the update."));
+
+            JsonNode? Read(string file)
+            {
+                var path = Path.Combine(report, file);
+                return File.Exists(path) ? JsonNode.Parse(File.ReadAllText(path)) : null;
+            }
+
+            var imported = Read("client-import.json");
+            var built = Read("client-built.json");
+            var release = (string?)built?["release"];
+            var currentBuild = !string.IsNullOrEmpty(release) &&
+                (string?)built?["swf_sha256"] == (string?)imported?["steam_sha256"];
+            if (currentBuild && (string?)Read("published.json")?["release"] == release)
+                return (Step.Published, Localization.Format($"All 5 steps complete. Release {release} is already on GitHub."));
+
+            var reviewed = Path.Combine(report, "reviewed.json");
+            var committed = JsonNode.DeepEquals(imported, Read("commit-ready.json")) ||
+                (File.Exists(reviewed) && File.GetLastWriteTimeUtc(reviewed) >= File.GetLastWriteTimeUtc(Path.Combine(report, "client-import.json"))
+                    && Read("reviewed.json")?["commits"] is JsonObject { Count: > 0 });
+            if (!committed)
+                return (Step.Commit, Localization.Text("Step 2 of 5. The latest Steam update is prepared. Review the report and save the changes to Git."));
+            var kit = Path.Combine(repository, "build", "player-kit", "kit.json");
+            if (!currentBuild || !File.Exists(kit) ||
+                (string?)JsonNode.Parse(File.ReadAllText(kit))?["release"] != release)
+                return (Step.Build, Localization.Text("Step 3 of 5. Changes saved to Git. Build the client and check startup."));
             var target = Path.Combine(report, "Preview", "Game");
-            var marker = Path.Combine(target, "excalibur-preview-check.json");
-            var built = Path.Combine(report, "client-built.json");
-            if (!File.Exists(marker) || !File.Exists(built)) return false;
-            var candidate = JsonNode.Parse(File.ReadAllText(built));
-            var release = (string?)candidate?["release"];
-            if (string.IsNullOrEmpty(release) || EngineKit.Installed(target) != release ||
-                !JsonNode.DeepEquals(candidate, JsonNode.Parse(File.ReadAllText(marker)))) return false;
-            var published = Path.Combine(report, "published.json");
-            return !File.Exists(published) || (string?)JsonNode.Parse(File.ReadAllText(published))?["release"] != release;
+            if (EngineKit.Installed(target) != release ||
+                !JsonNode.DeepEquals(built, Read("Preview/Game/excalibur-preview-check.json")) ||
+                !(JsonNode.DeepEquals(built, Read("preview-launched.json")) ||
+                  JsonNode.DeepEquals(built, Read("Preview/Game/excalibur-match-passed.json"))))
+                return (Step.Preview, Localization.Text("Step 4 of 5. Startup checks passed. Test a match online."));
+            return (Step.Publish, Localization.Text("Step 5 of 5. Preview launched. Publish to GitHub once you have verified the match."));
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
         {
-            return false;
+            return (Step.Unavailable, Localization.Text("Publishing is locked: ") + e.Message);
         }
+    }
+
+    static bool SnapshotMatches(string report, string steam)
+    {
+        foreach (var file in new[] { "BrawlhallaAir.swf", "Game.swz", "Init.swz" })
+        {
+            var snapshot = Path.Combine(report, "snapshot", file == "BrawlhallaAir.swf" ? "steam.swf" : file);
+            if (!File.Exists(snapshot) || Hash(snapshot) != Hash(Path.Combine(steam, file))) return false;
+        }
+        return true;
     }
 
     public static Task PrepareClientAsync(string report, string steam, string repository, string python, IProgress<string> progress)
