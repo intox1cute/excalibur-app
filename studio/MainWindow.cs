@@ -665,7 +665,15 @@ public sealed class MainWindow : Window
             Status(Localization.Text("Brawlhalla not found"), Localization.Text("Install it from Steam, or show where it is."), Localization.Text("Locate"), Look.Folder, () => _ = Locate());
             main.IsEnabled = true;
         }
-        else if (GameFinder.IsSteamInstall(game))
+        else if (latestApp != null && latest != null && (installed != have || !copy || !EngineKit.LauncherOk(game))
+                 && !Releases.CanInstall(Releases.AppVersion, latestApp.Name, latest.MinimumApp))
+        {
+            Status(Localization.Text("Launcher update required"),
+                Localization.Text("Update the Excalibur launcher before installing or updating the game."),
+                Localization.Text("App update available"), Look.Download, () => _ = UpdateApp());
+            main.IsEnabled = !running && !working && appUpdate.IsEnabled;
+        }
+        else if (!copy)
         {
             Status(Localization.Text("Separate install"), Localization.Text("Excalibur runs from its own copy of the game, started from this app. Steam's folder isn't touched."),
                 installed == null ? Localization.Text("Install") : Localization.Text("Update"), Look.Download, () => _ = Install());
@@ -871,6 +879,7 @@ public sealed class MainWindow : Window
     async Task CleanRebuild()
     {
         if (game == null || working) return;
+        if (!await CheckInstallVersion()) return;
         if (GameFinder.GameRunning()) { detail.Text = Localization.Text("Close Brawlhalla first."); return; }
         var serverWasRunning = HostedServer.Running;
         try
@@ -884,21 +893,37 @@ public sealed class MainWindow : Window
             detail.Text = Localization.Format($"Couldn't clear Excalibur's files. Close anything started from the app and try again. {e.Message}");
             return;
         }
-        await Install(fresh: true);
+        await Install(fresh: true, versionChecked: true);
         if (serverWasRunning && engine.Python is { } python && !HostedServer.Running) HostedServer.Start(python);
     }
 
-    async Task Install(bool fresh = false)
+    async Task<bool> CheckInstallVersion()
     {
-        if (game == null || working) return;
-        if (!official && latest?.MinimumApp is { } minimum &&
-            string.CompareOrdinal(Releases.AppVersion, minimum) < 0)
+        if (working) return false;
+        working = true;
+        try
         {
+            var newest = await Releases.LatestAppAsync();
+            if (newest == null || latest == null)
+            {
+                detail.Text = Localization.Text("Can't reach the update server right now.");
+                return false;
+            }
+            latestApp = newest;
+            if (Releases.CanInstall(Releases.AppVersion, newest.Name, latest.MinimumApp)) return true;
             await CheckApp();
             Notify(Localization.Text("Launcher update required"),
                 Localization.Text("Update the Excalibur launcher before installing or updating the game."), NotificationType.Warning);
-            return;
+            return false;
         }
+        finally { working = false; }
+    }
+
+    async Task Install(bool fresh = false, bool versionChecked = false)
+    {
+        if (game == null || working) return;
+        if (!versionChecked && !await CheckInstallVersion()) return;
+        if (game == null || working) return;
         if (GameFinder.GameRunning()) { detail.Text = Localization.Text("Close Brawlhalla first."); return; }
         var isOfficial = official;
         if (isOfficial && latestOfficial == null) return;
@@ -910,7 +935,7 @@ public sealed class MainWindow : Window
             project.Settings.Save();
         }
         var updating = isOfficial ? EngineKit.OfficialInstalled(game) != null : EngineKit.Installed(game) != null;
-        if (GameFinder.IsSteamInstall(game))
+        if (!GameCopy.IsCopy(game))
         {
             var steam = game;
             if (EngineKit.EngineInstalled(steam) && !EngineKit.Original(steam))
@@ -925,7 +950,7 @@ public sealed class MainWindow : Window
                 finally { working = false; Refresh(); }
             }
             if (!await CopyGame(steam, ExcaliburFolders.Game, steam)) return;
-            if (game == null || GameFinder.IsSteamInstall(game)) return;
+            if (game == null || !GameCopy.IsCopy(game)) return;
         }
         project.Settings.InstallPlace = InstallPlace.Own;
         project.Settings.Save();
@@ -1311,6 +1336,7 @@ public sealed class MainWindow : Window
     async Task UpdateCopy()
     {
         if (working || game is not { } copy || GameFinder.SteamInstall() is not { } steam) return;
+        if (!await CheckInstallVersion()) return;
         if (GameFinder.GameRunning()) { detail.Text = Localization.Text("Close Brawlhalla first."); return; }
         if (official ? !EngineKit.OfficialMatches(steam, latestOfficial) : latest == null || !EngineKit.GameMatches(steam, latest))
         {
@@ -1320,7 +1346,7 @@ public sealed class MainWindow : Window
         steamCheck = default;
         if (!await CopyGame(steam, copy, copy)) return;
         steamCheck = default;
-        await Install();
+        await Install(versionChecked: true);
     }
 
     async Task<bool> CopyGame(string steam, string target, string from)

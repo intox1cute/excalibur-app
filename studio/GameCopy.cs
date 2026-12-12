@@ -8,8 +8,12 @@ public static class GameCopy
 
     static readonly string[] Skipped = [EngineKit.Marker, "steam_appid.txt", GameFinder.LauncherAside, CopyMarker, "dxgi.ini"];
 
+    static bool InSteam(string game) =>
+        Path.GetFullPath(game).Split(Path.DirectorySeparatorChar).Contains("steamapps", StringComparer.OrdinalIgnoreCase)
+        || GameFinder.IsSteamInstall(game);
+
     public static bool IsCopy(string? game) =>
-        game != null && !GameFinder.IsSteamInstall(game)
+        game != null && !InSteam(game)
         && (InstallPlace.IsOwnFolder(game) || File.Exists(Path.Combine(game, CopyMarker)));
 
     static string ExeTarget(string target)
@@ -23,6 +27,9 @@ public static class GameCopy
 
     static void Mirror(string steam, string target, Action<double> progress, CancellationToken cancel)
     {
+        if (InSteam(target) || Path.GetFullPath(steam).TrimEnd(Path.DirectorySeparatorChar)
+                .Equals(Path.GetFullPath(target).TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException(Localization.Text("That is Steam's own copy of the game."));
         if (!GameFinder.IsGame(steam)) throw new InvalidOperationException($"{steam} has no Brawlhalla to copy.");
         var engine = Path.GetFullPath(EngineKit.EngineDir(steam)).TrimEnd('\\', '/');
         var files = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);

@@ -215,12 +215,17 @@ public static class Releases
     static Dictionary<string, string>? FileList(JsonNode? node) =>
         node is JsonObject list ? list.Where(kv => kv.Value != null).ToDictionary(kv => kv.Key, kv => (string)kv.Value!) : null;
 
+    public static bool CanInstall(string? current, string? newest, string? minimum) =>
+        !string.IsNullOrWhiteSpace(current) && !string.IsNullOrWhiteSpace(newest)
+        && string.CompareOrdinal(current, newest) >= 0
+        && string.CompareOrdinal(current, minimum) >= 0;
+
     public static async Task<Release?> LatestAsync()
     {
         if (await LatestManifestAsync(Product.Excalibur) is not var (m, urls)) return null;
         try
         {
-            var kit = Read(m, urls);
+            var kit = Read(m["client_package"] ?? m, urls);
             return kit == null ? null
                 : new Release((string)m["release"]!, (string)m["game"]!, (string)m["server"]!, kit, Read(m["server_package"], urls),
                     Read(m["app"], urls), (string?)m["swf_sha256"], (string?)m["game_files"], (string?)m["port_commit"],

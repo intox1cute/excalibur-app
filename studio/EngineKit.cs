@@ -339,7 +339,11 @@ public sealed class EngineKit(Project project)
     public async Task InstallAsync(string game, Release? release, Action<double, double, long> download, Action unpacking,
                                    Action<int> step, Action<string> line, CancellationToken cancel, bool fresh = false)
     {
-        if (FilesNote(game, release?.GameFileList) is { } note) line(note);
+        if (!GameCopy.IsCopy(game))
+            throw new InvalidOperationException(Localization.Text("Separate install"));
+        if (release == null || string.CompareOrdinal(Releases.AppVersion, release.MinimumApp) < 0)
+            throw new InvalidOperationException(Localization.Text("Update the Excalibur launcher before installing or updating the game."));
+        if (FilesNote(game, release.GameFileList) is { } note) line(note);
         if (!GameMatches(game, release))
             throw new InvalidOperationException(Localization.Text("This Brawlhalla version isn't supported yet. Excalibur will update for it soon."));
         if (DownloadSize(release) > 0) await EnsureAsync(release!.Kit, Downloaded, download, unpacking, cancel);
